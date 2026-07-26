@@ -1,0 +1,188 @@
+---
+title: "API Response Format: Envelope, Cards, and Orders"
+sidebarTitle: "Response Format"
+description: "Every DaleelBusiness response shares the same JSON envelope. Learn the fields, nested objects, and how success differs from an error response."
+---
+
+Every response from both the Marketplace API and the Business API uses the same JSON envelope. There are no surface-specific response shapes at the top level — once you understand the envelope and its nested objects, you can handle responses consistently across your entire integration.
+
+## The Response Envelope
+
+All responses carry two root-level fields that signal outcome before you inspect any data:
+
+- `status_code` — an integer HTTP-style code. `200` means success; `4xx` values indicate an error.
+- `status` — a boolean. `true` on success, `false` on any error.
+
+**Always check `status` first.** A `false` value means the operation did not complete, regardless of the HTTP transport status code your client received.
+
+<ResponseField name="status_code" type="integer" required>
+  HTTP-style status code for the operation. `200` indicates success. `4xx` values indicate client errors. Use this field — not the HTTP transport code alone — to determine whether the request succeeded.
+</ResponseField>
+
+<ResponseField name="status" type="boolean" required>
+  `true` when the operation succeeded; `false` when it did not. Check this field first in every response handler.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Present only on error responses. A human-readable description of what went wrong. Log this field to aid debugging.
+</ResponseField>
+
+### Success Envelope
+
+A successful response sets `status_code` to `200` and `status` to `true`. Additional data fields appear alongside these two root-level fields depending on the endpoint called.
+
+<CodeGroup>
+```json Balance Response (Success)
+{
+  "status_code": 200,
+  "status": true,
+  "balance": 1250.00
+}
+```
+</CodeGroup>
+
+### Error Envelope
+
+An error response sets `status` to `false` and includes a `message` field describing the problem.
+
+<CodeGroup>
+```json Authentication Error (401)
+{
+  "status_code": 401,
+  "status": false,
+  "message": "Unauthenticated."
+}
+```
+</CodeGroup>
+
+## The `order_details` Object
+
+Check endpoints (used to preview pricing before committing to a purchase) return an `order_details` object. Use this object to confirm pricing and verify that your account has sufficient balance before you proceed to the purchase step.
+
+<ResponseField name="order_details" type="object">
+  Pricing breakdown returned by check endpoints. Inspect this before submitting a purchase request.
+
+  <Expandable title="order_details fields">
+    <ResponseField name="total_price" type="number">
+      The face value of the item(s) being purchased, in your account currency.
+    </ResponseField>
+
+    <ResponseField name="fees" type="number">
+      Any transaction or service fees applied to this order. `0` when no fees apply.
+    </ResponseField>
+
+    <ResponseField name="vat" type="number">
+      VAT applied to this order. `0` when VAT does not apply.
+    </ResponseField>
+
+    <ResponseField name="total_order" type="number">
+      The total amount that will be deducted from your account balance: `total_price + fees + vat`.
+    </ResponseField>
+
+    <ResponseField name="has_account_balance" type="integer">
+      `1` if your account balance is sufficient to complete this purchase. `0` if it is not. Do not proceed to the purchase endpoint if this value is `0`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<CodeGroup>
+```json order_details Example
+{
+  "total_price": 53.44,
+  "fees": 0,
+  "vat": 0,
+  "total_order": 53.44,
+  "has_account_balance": 1
+}
+```
+</CodeGroup>
+
+<Warning>
+  If `has_account_balance` is `0`, your account does not have enough balance to complete the purchase. Attempting to proceed to the purchase endpoint will result in a failed order. Top up your account balance first.
+</Warning>
+
+## The Card Object
+
+Successful purchase responses include the card codes you have bought. Each individual code is represented as a Card object.
+
+<ResponseField name="card" type="string">
+  The gift card or e-voucher redemption code. This is the value your end-customer uses at the merchant.
+</ResponseField>
+
+<ResponseField name="serial" type="string">
+  The serial number associated with the card. Required by some merchants during redemption.
+</ResponseField>
+
+<ResponseField name="pin" type="string">
+  The card PIN, if applicable. Some merchants require both the card code and PIN together.
+</ResponseField>
+
+<ResponseField name="expiry_date" type="string (YYYY-MM-DD)">
+  The date on which this card expires and can no longer be redeemed.
+</ResponseField>
+
+<ResponseField name="barcode_link" type="string (URL)">
+  A URL to a barcode image representing the card code. Useful for in-store scanning workflows or displaying a visual code to the end-customer.
+</ResponseField>
+
+<CodeGroup>
+```json Card Object Example
+{
+  "card": "697718d12ea23",
+  "serial": "428695229",
+  "pin": "4820",
+  "expiry_date": "2027-01-26",
+  "barcode_link": "https://daleelstore.com/ar/giftcards/cbhl651ea90835c68"
+}
+```
+</CodeGroup>
+
+## Where Cards Appear in Each Surface
+
+The Card object is identical across both API surfaces, but it is delivered inside a different parent field depending on which surface you are using:
+
+<Tabs>
+  <Tab title="Marketplace API">
+    Cards are returned inside a `cards[]` array, alongside an `item_info` object that describes the product purchased.
+
+    ```json
+    {
+      "status_code": 200,
+      "status": true,
+      "cards": [
+        {
+          "card": "697718d12ea23",
+          "serial": "428695229",
+          "pin": "4820",
+          "expiry_date": "2027-01-26",
+          "barcode_link": "https://daleelstore.com/ar/giftcards/cbhl651ea90835c68"
+        }
+      ],
+      "item_info": { }
+    }
+    ```
+  </Tab>
+  <Tab title="Business API">
+    Cards are returned directly inside an `item[]` array at the root of the response. There is no wrapping `item_info` object.
+
+    ```json
+    {
+      "status_code": 200,
+      "status": true,
+      "item": [
+        {
+          "card": "697718d12ea23",
+          "serial": "428695229",
+          "pin": "4820",
+          "expiry_date": "2027-01-26",
+          "barcode_link": "https://daleelstore.com/ar/giftcards/cbhl651ea90835c68"
+        }
+      ]
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<Note>
+  Store card codes securely as soon as you receive them. DaleelBusiness does not guarantee that you can retrieve a previously issued card code again through the API after the initial purchase response.
+</Note>

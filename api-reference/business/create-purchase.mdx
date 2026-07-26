@@ -1,0 +1,110 @@
+---
+title: "Create a Gift Card Purchase via DaleelBusiness API"
+sidebarTitle: "Create Purchase"
+description: "Submit a gift card or e-voucher purchase on DaleelBusiness and receive card codes, PINs, and barcode links instantly in the response."
+---
+
+Submitting a purchase deducts the total cost from your account balance and returns the card credentials in a single synchronous response. Each element in the `item` array represents one redeemable card unit, including its code, serial number, PIN, expiry date, and a shareable barcode link. We recommend calling [Check Item](/api-reference/business/check-item) first to confirm availability and sufficient balance before placing the order.
+
+<Tip>
+  Pass your own unique string as the `reference` parameter to tag this purchase with an identifier from your system — such as an internal order number or invoice ID. This makes it straightforward to reconcile DaleelBusiness purchases against your own records and to retrieve a specific order later via [List Purchases](/api-reference/business/list-purchases) by filtering on that reference value.
+</Tip>
+
+## Request
+
+<ParamField header="Authorization" type="string" required>
+  Your bearer token. Pass as `Bearer YOUR_ACCESS_TOKEN`.
+</ParamField>
+
+<ParamField body="item_id" type="integer" required>
+  The ID of the item to purchase. Obtain this from the `id` field returned by [List Items](/api-reference/business/list-items).
+</ParamField>
+
+<ParamField body="qty" type="integer" required>
+  Number of units to purchase. Each unit produces one entry in the `item` array of the response.
+</ParamField>
+
+<ParamField body="reference" type="string">
+  An optional client-side identifier you assign to this purchase (e.g. your internal order number). Stored as-is and returned in all subsequent reads of this purchase.
+</ParamField>
+
+## Response
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code. `200` on success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the purchase was created successfully.
+</ResponseField>
+
+<ResponseField name="purchase_id" type="integer">
+  Unique DaleelBusiness identifier for this purchase. Use it with [Get Purchase](/api-reference/business/get-purchase) to retrieve the order at any time.
+</ResponseField>
+
+<ResponseField name="reference" type="string">
+  The client-side reference value you supplied, or an empty string if none was provided.
+</ResponseField>
+
+<ResponseField name="item" type="array">
+  One entry per purchased unit, each containing the card credentials.
+
+  <Expandable title="Card credential object">
+    <ResponseField name="card" type="string">
+      The gift card or voucher code to be redeemed.
+    </ResponseField>
+
+    <ResponseField name="serial" type="string">
+      Serial number of the card. Some products require this for redemption or support queries.
+    </ResponseField>
+
+    <ResponseField name="pin" type="string">
+      PIN associated with the card, where applicable.
+    </ResponseField>
+
+    <ResponseField name="expiry_date" type="string">
+      Date on which this card expires, in `YYYY-MM-DD` format.
+    </ResponseField>
+
+    <ResponseField name="barcode_link" type="string">
+      Absolute URI to a page displaying the barcode representation of this card. Suitable for sharing directly with end recipients.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="balance" type="number">
+  Your remaining account balance after this purchase has been deducted.
+</ResponseField>
+
+## Example
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://business.daleelstore.com/api/v1/purchase \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'item_id=31' \
+  -d 'qty=1' \
+  -d 'reference=MY_ORDER_001'
+```
+
+</CodeGroup>
+
+```json Response
+{
+  "status_code": 200,
+  "status": true,
+  "purchase_id": 21304401,
+  "reference": "MY_ORDER_001",
+  "item": [
+    {
+      "card": "69771b135f3d2",
+      "serial": "323325025",
+      "pin": "6367",
+      "expiry_date": "2027-01-26",
+      "barcode_link": "https://daleelstore.com/ar/giftcards/cbhl651ea90835c68"
+    }
+  ],
+  "balance": 50000
+}
+```

@@ -1,0 +1,127 @@
+---
+title: "List Merchants — DaleelBusiness Marketplace Catalogue"
+sidebarTitle: "List Merchants"
+description: "Fetch every merchant in the DaleelBusiness marketplace with their category, bilingual descriptions, usage instructions, and available regional stores."
+---
+
+The merchants endpoint returns a complete catalogue of brands whose e-vouchers you can purchase through DaleelBusiness. Each merchant record includes bilingual copy (Arabic and English), a product image, and a nested `stores` array that lists the regions or storefronts where that merchant's vouchers are sold. You will use the merchant `id` and the store `id` values together when calling the [List e-Vouchers](/api-reference/marketplace/list-evouchers) endpoint.
+
+No request body or query parameters are required.
+
+## Request
+
+<CodeGroup>
+```bash cURL
+curl --request GET \
+  --url https://business.daleelstore.com/api/marketplace/v1/get/merchants-list \
+  --header "Authorization: Bearer YOUR_ACCESS_TOKEN"
+```
+</CodeGroup>
+
+## Response
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code for the operation. `200` indicates success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the request completed successfully, `false` otherwise.
+</ResponseField>
+
+<ResponseField name="merchants" type="array">
+  List of merchant objects available in the marketplace.
+
+  <Expandable title="Merchant object">
+    <ResponseField name="id" type="integer">
+      Unique merchant identifier. Pass this as the `{id}` path parameter when fetching e-vouchers for this merchant.
+    </ResponseField>
+
+    <ResponseField name="category_id" type="integer">
+      The category this merchant belongs to. Corresponds to an `id` returned by the [List Categories](/api-reference/marketplace/list-categories) endpoint.
+    </ResponseField>
+
+    <ResponseField name="name_ar" type="string">
+      Merchant name in Arabic.
+    </ResponseField>
+
+    <ResponseField name="name_en" type="string">
+      Merchant name in English.
+    </ResponseField>
+
+    <ResponseField name="description_ar" type="string">
+      Full marketing description of the merchant in Arabic.
+    </ResponseField>
+
+    <ResponseField name="description_en" type="string">
+      Full marketing description of the merchant in English.
+    </ResponseField>
+
+    <ResponseField name="how_to_use_ar" type="string">
+      Step-by-step redemption instructions for the merchant's vouchers, in Arabic.
+    </ResponseField>
+
+    <ResponseField name="how_to_use_en" type="string">
+      Step-by-step redemption instructions for the merchant's vouchers, in English.
+    </ResponseField>
+
+    <ResponseField name="image" type="string">
+      Absolute URL to the merchant's logo or product image.
+    </ResponseField>
+
+    <ResponseField name="stores" type="array">
+      Regional storefronts where this merchant's vouchers are available.
+
+      <Expandable title="Store object">
+        <ResponseField name="id" type="integer">
+          Unique store identifier. Pass this as the optional `{store_id}` path parameter when fetching e-vouchers for a specific region.
+        </ResponseField>
+
+        <ResponseField name="name_ar" type="string">
+          Store or region name in Arabic.
+        </ResponseField>
+
+        <ResponseField name="name_en" type="string">
+          Store or region name in English.
+        </ResponseField>
+
+        <ResponseField name="icon" type="string">
+          Absolute URL to the store's region flag or icon image.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example response
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "merchants": [
+    {
+      "id": 1,
+      "category_id": 1,
+      "name_ar": "بلايستيشن",
+      "name_en": "Playstation",
+      "description_ar": "...",
+      "description_en": "...",
+      "how_to_use_ar": "...",
+      "how_to_use_en": "...",
+      "image": "https://s101.daleelstore.com/public/products/p_f_1_1699718644.png",
+      "stores": [
+        {
+          "id": 1,
+          "name_ar": "المتجر الأمريكي",
+          "name_en": "US Store",
+          "icon": "https://s101.daleelstore.com/public/countries/1_1628407245.png"
+        }
+      ]
+    }
+  ]
+}
+```
+
+<Tip>
+  Store the merchant list in your database and refresh it on a schedule. Merchant IDs and store IDs are stable references you can safely persist and use in downstream purchase flows.
+</Tip>

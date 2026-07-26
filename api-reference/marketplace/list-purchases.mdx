@@ -1,0 +1,149 @@
+---
+title: "List Purchases — Query DaleelBusiness Purchase History"
+sidebarTitle: "List Purchases"
+description: "Query your purchase history filtered by date range, reference, or customer ID; returns up to 50 of the most recent records when no filters are applied."
+---
+
+This endpoint returns a summary list of your past purchases. When called without any body parameters it returns the 50 most recent purchases. You can narrow the result set by supplying a `from_date` and `to_date` range, an exact `reference`, or a `marketplace_customer_id`. All filter parameters are optional and combinable.
+
+For the complete voucher codes of any individual purchase, use the [Get Purchase Details](/api-reference/marketplace/get-purchase) endpoint with the `purchase_id` or `reference` from a record returned here.
+
+<Note>
+  When you supply `from_date` / `to_date`, all purchases within that window are returned (up to the API's internal limit). Without a date filter the response is capped at the 50 most recent purchases.
+</Note>
+
+## Request
+
+<CodeGroup>
+```bash cURL — no filters (50 most recent)
+curl --request POST \
+  --url https://business.daleelstore.com/api/marketplace/v1/get/all-purchases \
+  --header "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  --header "Content-Type: application/x-www-form-urlencoded"
+```
+
+```bash cURL — date range
+curl --request POST \
+  --url https://business.daleelstore.com/api/marketplace/v1/get/all-purchases \
+  --header "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  --header "Content-Type: application/x-www-form-urlencoded" \
+  --data "from_date=2024-01-01+00:00&to_date=2024-01-31+23:59"
+```
+
+```bash cURL — by reference
+curl --request POST \
+  --url https://business.daleelstore.com/api/marketplace/v1/get/all-purchases \
+  --header "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  --header "Content-Type: application/x-www-form-urlencoded" \
+  --data "reference=DS2023112"
+```
+</CodeGroup>
+
+## Body parameters
+
+All body parameters are optional. Omitting all parameters returns the 50 most recent purchases.
+
+<ParamField body="from_date" type="string">
+  Start of the date range to query, in `yyyy-mm-dd HH:mm` format (e.g. `2024-01-01 00:00`). Must be used together with `to_date`.
+</ParamField>
+
+<ParamField body="to_date" type="string">
+  End of the date range to query, in `yyyy-mm-dd HH:mm` format (e.g. `2024-01-31 23:59`). Must be used together with `from_date`.
+</ParamField>
+
+<ParamField body="reference" type="string">
+  Filter results to a single purchase that matches this exact client reference string.
+</ParamField>
+
+<ParamField body="marketplace_customer_id" type="string">
+  Filter results to purchases associated with this customer identifier on your platform.
+</ParamField>
+
+## Response
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code for the operation. `200` indicates success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the request completed successfully.
+</ResponseField>
+
+<ResponseField name="purchases" type="array">
+  List of purchase summary objects matching the applied filters.
+
+  <Expandable title="PurchaseSummary object">
+    <ResponseField name="purchase_id" type="integer">
+      DaleelBusiness's unique identifier for this purchase. Use this with [Get Purchase Details](/api-reference/marketplace/get-purchase) to retrieve full voucher codes.
+    </ResponseField>
+
+    <ResponseField name="reference" type="string">
+      The client reference string you provided when creating this purchase.
+    </ResponseField>
+
+    <ResponseField name="item_id" type="integer">
+      The e-voucher ID that was purchased.
+    </ResponseField>
+
+    <ResponseField name="qty" type="integer">
+      Number of units purchased.
+    </ResponseField>
+
+    <ResponseField name="total_price" type="number">
+      Order subtotal before fees and VAT.
+    </ResponseField>
+
+    <ResponseField name="fees" type="number">
+      Transaction or service fees charged for this order.
+    </ResponseField>
+
+    <ResponseField name="vat" type="number">
+      VAT amount charged for this order.
+    </ResponseField>
+
+    <ResponseField name="total_order" type="number">
+      Final amount deducted from your balance (`total_price + fees + vat`).
+    </ResponseField>
+
+    <ResponseField name="purchase_at" type="string">
+      Timestamp of when the purchase was created, formatted as `YYYY-MM-DD HH:mm:ss`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example response
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "purchases": [
+    {
+      "purchase_id": 21304401,
+      "reference": "DS2023112",
+      "item_id": 30,
+      "qty": 1,
+      "total_price": 7.5,
+      "fees": 1,
+      "vat": 1,
+      "total_order": 9.5,
+      "purchase_at": "2026-01-11 10:33:37"
+    },
+    {
+      "purchase_id": 21304399,
+      "reference": "DS2023111",
+      "item_id": 31,
+      "qty": 2,
+      "total_price": 106.88,
+      "fees": 0,
+      "vat": 0,
+      "total_order": 106.88,
+      "purchase_at": "2026-01-10 14:22:05"
+    }
+  ]
+}
+```
+
+<Tip>
+  The summary list does not include voucher codes. To retrieve the `cards` array for any purchase, call [Get Purchase Details](/api-reference/marketplace/get-purchase) using the `purchase_id` or `reference` from the summary.
+</Tip>

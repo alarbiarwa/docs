@@ -1,0 +1,136 @@
+---
+title: "Verify Gift Card Availability and Pricing Before Purchase"
+sidebarTitle: "Check Item"
+description: "Confirm item stock and preview the full cost breakdown including fees and VAT before committing to a gift card purchase on DaleelBusiness."
+---
+
+Call this endpoint before creating a purchase to confirm availability and preview the full cost breakdown. The response includes a price summary for the requested quantity and a flag indicating whether your account holds enough balance to complete the transaction.
+
+## Request
+
+<ParamField header="Authorization" type="string" required>
+  Your bearer token. Pass as `Bearer YOUR_ACCESS_TOKEN`.
+</ParamField>
+
+<ParamField body="item_id" type="integer" required>
+  The ID of the item you want to check. Obtain this value from the `id` field returned by [List Items](/api-reference/business/list-items).
+</ParamField>
+
+<ParamField body="qty" type="integer" required>
+  The number of units you intend to purchase. Must be a positive integer.
+</ParamField>
+
+## Response
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code. `200` on success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the request succeeded.
+</ResponseField>
+
+<ResponseField name="order_details" type="object">
+  Cost breakdown for the requested quantity.
+
+  <Expandable title="order_details fields">
+    <ResponseField name="total_price" type="number">
+      Sum of unit prices before fees and VAT.
+    </ResponseField>
+
+    <ResponseField name="fees" type="number">
+      Any service fees applied to this order.
+    </ResponseField>
+
+    <ResponseField name="vat" type="number">
+      VAT amount applied to this order.
+    </ResponseField>
+
+    <ResponseField name="total_order" type="number">
+      Final amount that will be deducted from your account balance if you proceed.
+    </ResponseField>
+
+    <ResponseField name="has_account_balance" type="integer">
+      `1` if your current account balance is sufficient to cover `total_order`; `0` if it is not.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="item" type="object">
+  Details about the item being checked.
+
+  <Expandable title="item fields">
+    <ResponseField name="id" type="integer">
+      Unique item identifier.
+    </ResponseField>
+
+    <ResponseField name="product" type="string">
+      Product name in the language associated with your account locale.
+    </ResponseField>
+
+    <ResponseField name="category" type="string">
+      Category name in the language associated with your account locale.
+    </ResponseField>
+
+    <ResponseField name="store" type="string">
+      Store name in the language associated with your account locale.
+    </ResponseField>
+
+    <ResponseField name="amount" type="string">
+      Face value of the card or voucher.
+    </ResponseField>
+
+    <ResponseField name="price" type="number">
+      Per-unit price in your account currency.
+    </ResponseField>
+
+    <ResponseField name="has_vat" type="string">
+      Whether VAT is included in the price. `"yes"` or `"no"`.
+    </ResponseField>
+
+    <ResponseField name="status" type="string">
+      Current stock status. `"inStock"` indicates the item is available.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<Warning>
+  When `has_account_balance` is `0`, your account does not have sufficient funds to cover `total_order`. Top up your balance before attempting to create this purchase, otherwise the purchase request will fail.
+</Warning>
+
+## Example
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://business.daleelstore.com/api/v1/check_item \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'item_id=31' \
+  -d 'qty=1'
+```
+
+</CodeGroup>
+
+```json Response
+{
+  "status_code": 200,
+  "status": true,
+  "order_details": {
+    "total_price": 53.72,
+    "fees": 0,
+    "vat": 0,
+    "total_order": 53.72,
+    "has_account_balance": 1
+  },
+  "item": {
+    "id": 31,
+    "product": "آيتونز",
+    "category": "متاجر رقمية",
+    "store": "المتجر الأمريكي",
+    "amount": "15 دولار",
+    "price": 53.72,
+    "has_vat": "yes",
+    "status": "inStock"
+  }
+}
+```

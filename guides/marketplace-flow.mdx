@@ -1,0 +1,275 @@
+---
+title: "Marketplace API Purchasing Flow: Browse, Check, and Purchase"
+sidebarTitle: "Marketplace Flow"
+description: "Walk through the full Marketplace API lifecycle — browse categories, discover e-vouchers, check availability, and complete a purchase programmatically."
+---
+
+The Marketplace API gives you a hierarchical view of the DaleelBusiness catalog: categories contain merchants, merchants contain stores, and stores contain individual e-voucher SKUs. This guide walks you through every step — from browsing the catalog to receiving redeemable card codes — using real curl examples you can adapt immediately.
+
+<Steps>
+
+### Browse Categories
+
+Start by fetching the top-level category list. Each category groups related merchants (for example, "App Stores" or "Gaming").
+
+```bash
+curl https://business.daleelstore.com/api/marketplace/v1/get/categories-list \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+**Response**
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "categories": [
+    { "id": 1, "name_ar": "متاجر التطبيقات", "name_en": "App Stores" },
+    { "id": 2, "name_ar": "الألعاب", "name_en": "Gaming" }
+  ]
+}
+```
+
+Note the `id` values — you will use them to filter merchants in the next step.
+
+### List Merchants
+
+Fetch all merchants. The response nests each merchant's stores inline, so you can identify both the merchant ID and any store IDs you want to filter on later.
+
+```bash
+curl https://business.daleelstore.com/api/marketplace/v1/get/merchants-list \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+**Response**
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "merchants": [
+    {
+      "id": 3,
+      "category_id": 1,
+      "name_en": "iTunes",
+      "stores": [
+        { "id": 1, "name_en": "US Store", "icon": "https://cdn.daleelstore.com/itunes-us.png" },
+        { "id": 2, "name_en": "UK Store", "icon": "https://cdn.daleelstore.com/itunes-uk.png" }
+      ]
+    }
+  ]
+}
+```
+
+Use `category_id` to associate each merchant with a category from the previous step.
+
+### List e-Vouchers for a Merchant
+
+Retrieve every e-voucher SKU available under a given merchant by passing the merchant's `id` as a path parameter.
+
+```bash
+curl https://business.daleelstore.com/api/marketplace/v1/get/evouchers-by-merchant/3 \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+**Response**
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "items": [
+    {
+      "id": 31,
+      "store_id": 1,
+      "store": "US Store",
+      "amount": "$15",
+      "price": 53.72,
+      "has_vat": "yes",
+      "status": "inStock"
+    }
+  ]
+}
+```
+
+Record the `id` field from each item — this is the `item_id` you will use when checking availability and making a purchase.
+
+### Filter e-Vouchers by Store (Optional)
+
+If a merchant has multiple stores and you only want SKUs from one of them, append the `store_id` to the path.
+
+```bash
+curl https://business.daleelstore.com/api/marketplace/v1/get/evouchers-by-merchant/3/1 \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+The response shape is identical to the previous step but scoped to the specified store.
+
+<Tip>
+  Use store filtering to prevent customers from accidentally purchasing a voucher denominated in the wrong regional currency or for an unsupported storefront.
+</Tip>
+
+### Check Availability and Pricing
+
+Before placing a purchase, call the check endpoint to confirm the item is in stock and to preview the exact total — including any applicable fees and VAT.
+
+```bash
+curl -X POST https://business.daleelstore.com/api/marketplace/v1/purchase/check-evouchers \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'item_id=31' \
+  -d 'qty=1'
+```
+
+**Response**
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "order_details": {
+    "total_price": 53.72,
+    "fees": 1.00,
+    "vat": 1.00,
+    "total_order": 55.72
+  },
+  "item": {
+    "id": 31,
+    "amount": "$15",
+    "status": "inStock"
+  }
+}
+```
+
+<Warning>
+  If `status` in the item object is anything other than `"inStock"`, do not proceed to purchase. Display an appropriate out-of-stock message to your end user instead.
+</Warning>
+
+### Make a Purchase
+
+Submit the purchase request. You must include a unique `reference` string that identifies this order in your own system — it is required and must never be reused across purchases.
+
+```bash
+curl -X POST https://business.daleelstore.com/api/marketplace/v1/purchase/make \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'item_id=31' \
+  -d 'qty=1' \
+  -d 'reference=DS2023112' \
+  -d 'marketplace_customer_id=1'
+```
+
+**Success Response**
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "purchase_id": 21304401,
+  "purchase_status": "complete",
+  "reference": "DS2023112",
+  "marketplace_customer_id": "",
+  "item_id": 30,
+  "qty": 1,
+  "total_price": 7.5,
+  "fees": 1,
+  "vat": 1,
+  "total_order": 9.5,
+  "purchase_at": "2026-01-11 10:33:37",
+  "cards": [
+    {
+      "card": "697718d12ea23",
+      "serial": "428695229",
+      "pin": "4820",
+      "expiry_date": "2027-01-26",
+      "barcode_link": "https://daleelstore.com/ar/giftcards/cbhl651ea90835c68"
+    }
+  ],
+  "balance": 50000000000
+}
+```
+
+The `purchase_status` field reflects the outcome of the operation. Possible values are:
+
+| Value | Meaning |
+|---|---|
+| `complete` | Purchase succeeded; card codes are included in `cards[]` |
+| `in_progress` | Purchase is still being processed; poll by reference |
+| `failed` | Purchase could not be completed; your balance was not charged |
+
+<Note>
+  The `reference` field is **required** and must be unique across all of your purchases. If you submit a duplicate reference, the API will reject the request. Treat it like an idempotency key — generate it from your own order ID or a UUID before calling this endpoint.
+</Note>
+
+<Tip>
+  Pass `marketplace_customer_id` to attribute each purchase to a specific end customer in your platform. This value is stored against the purchase record and can be used to filter purchase history later via the `POST /api/marketplace/v1/get/all-purchases` endpoint.
+</Tip>
+
+### Handle the Response and Deliver Card Codes
+
+Iterate over the `cards[]` array in the response to extract and deliver the redeemable codes to your customer.
+
+```javascript
+const { purchase_status, cards } = response;
+
+if (purchase_status === "complete") {
+  for (const card of cards) {
+    console.log("Code:   ", card.card);
+    console.log("Serial: ", card.serial);
+    console.log("PIN:    ", card.pin);
+    console.log("Expiry: ", card.expiry_date);
+    console.log("Barcode:", card.barcode_link);
+  }
+} else if (purchase_status === "in_progress") {
+  // Poll GET /api/marketplace/v1/purchase/check/{reference}
+} else {
+  // Handle failure — balance was not deducted
+}
+```
+
+Each card object contains everything needed to redeem the voucher:
+
+| Field | Description |
+|---|---|
+| `card` | The redemption code |
+| `serial` | Serial number (required by some merchants) |
+| `pin` | PIN code (required by some merchants) |
+| `expiry_date` | Date after which the voucher is no longer valid |
+| `barcode_link` | URL to a scannable barcode image |
+
+</Steps>
+
+## Looking Up a Purchase After Delivery
+
+If your HTTP connection drops after submitting a purchase, you can recover the result without placing a duplicate order. Use either of these endpoints:
+
+<CodeGroup>
+
+```bash By Reference
+curl https://business.daleelstore.com/api/marketplace/v1/purchase/check/DS2023112 \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+```bash By Purchase ID
+curl https://business.daleelstore.com/api/marketplace/v1/purchase/details/21304401 \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+</CodeGroup>
+
+Both endpoints return the full purchase record including `cards[]`. See the [Reconciliation guide](/guides/reconciliation) for a deeper treatment of idempotency patterns and date-range reporting.
+
+## Check Your Balance
+
+You can fetch your current account balance at any time:
+
+```bash
+curl https://business.daleelstore.com/api/marketplace/v1/get/balance \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "balance": 50000000000
+}
+```

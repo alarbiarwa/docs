@@ -1,0 +1,123 @@
+---
+title: "Error Handling: Status Codes, 401s, and Balance Checks"
+sidebarTitle: "Errors"
+description: "Learn how DaleelBusiness signals errors, how to handle 401 Unauthorized responses, and how to avoid failed purchases with pre-flight balance checks."
+---
+
+DaleelBusiness signals errors at two levels: the HTTP transport layer and the JSON response body. Your integration must check both. An HTTP 200 from the transport layer does not guarantee a successful operation — always inspect the `status` boolean in the response body before treating a response as successful.
+
+## How Errors Are Structured
+
+Every error response follows the same envelope shape. The `status` field will be `false`, `status_code` will carry an HTTP-style error code, and `message` will contain a human-readable explanation.
+
+```json
+{
+  "status_code": 401,
+  "status": false,
+  "message": "Unauthenticated."
+}
+```
+
+**Your error-handling logic should follow this order:**
+
+<Steps>
+  <Step title="Check the HTTP status code">
+    Transport-level errors (network failures, timeouts, or proxy errors) surface here before you can even parse a body. Handle these separately from API-level errors.
+  </Step>
+  <Step title="Check `status` in the response body">
+    Parse the JSON body and read `status`. If it is `false`, the operation did not complete — read `message` to understand why.
+  </Step>
+  <Step title="Check `status_code` in the response body">
+    Use the body-level `status_code` to branch your error logic. For example, `401` means re-authentication is required; other codes may indicate validation problems with your request.
+  </Step>
+  <Step title="Log `message` for debugging">
+    Always log the `message` field from error responses. It is the fastest way to diagnose integration problems without opening a support ticket.
+  </Step>
+</Steps>
+
+## 401 Unauthorized
+
+The only HTTP-level error code currently documented in the DaleelBusiness API is `401 Unauthorized`. You will encounter it in three situations:
+
+| Scenario | Cause | Fix |
+|---|---|---|
+| Token not sent | `Authorization` header is missing from the request | Add `Authorization: Bearer <token>` to every request |
+| Token malformed | The header value is incorrectly formatted | Ensure the value is exactly `Bearer ` followed by the raw access token string |
+| Token expired | Access tokens have a limited validity period | Use your `refresh_token` to obtain a new access token without re-entering credentials |
+
+<Warning>
+  Do not hardcode your access token as a string literal in your application. Store it in a secrets manager or environment variable and refresh it programmatically when it expires.
+</Warning>
+
+## Pre-Flight Balance Checks
+
+Before submitting a purchase request, always call the relevant check endpoint and inspect the `has_account_balance` field in the `order_details` object.
+
+- `has_account_balance: 1` — your account balance is sufficient. Safe to proceed to the purchase endpoint.
+- `has_account_balance: 0` — your account balance is insufficient. Do **not** proceed. Top up your account first.
+
+```json
+{
+  "total_price": 53.44,
+  "fees": 0,
+  "vat": 0,
+  "total_order": 53.44,
+  "has_account_balance": 0
+}
+```
+
+<Warning>
+  Proceeding to the purchase endpoint when `has_account_balance` is `0` will result in a failed order. The check step is not optional — treat `has_account_balance: 0` as a hard stop in your purchase flow.
+</Warning>
+
+## Best Practices
+
+<Tip>
+  **Cache your token.** Your OAuth access token remains valid until it expires. Request a new one only when the current one has expired or is approaching expiry — not on every API call.
+</Tip>
+
+<Tip>
+  **Refresh before expiry.** Track your token's issue time and schedule a refresh before the expected expiry date. This avoids a hard failure in production when a long-lived token suddenly stops working.
+</Tip>
+
+<Tip>
+  **Log `message` always.** The `message` string in every error response is your first line of diagnosis. Include it in your application logs alongside the `status_code` so you can trace failures without needing to reproduce them.
+</Tip>
+
+## Common Error Scenarios
+
+<Accordion title="I get 401 on every request">
+  A `401` on every request almost always means your token is not reaching the API correctly. Check the following:
+
+  1. Confirm you are sending the `Authorization` header, not a query parameter or a different header name.
+  2. Confirm the header value starts with `Bearer ` (note the space) followed immediately by your token — no extra quotes, no newlines.
+  3. Confirm you are hitting the correct base URL: `https://business.daleelstore.com`.
+  4. If all of the above look correct, your token may have been revoked. Generate a new one using your credentials and test again.
+</Accordion>
+
+<Accordion title="My purchase failed silently">
+  If you submitted a purchase and the response came back with `status: false` but no obvious HTTP error, work through this checklist:
+
+  1. **Did you run the check endpoint first?** Confirm `has_account_balance` was `1` before calling the purchase endpoint.
+  2. **Is your `reference` unique?** On the Marketplace API, reusing a `reference` that was already used for a completed order will not create a new purchase.
+  3. **Is the e-Voucher still available?** Catalog availability can change. Re-fetch the item and confirm it is still listed as purchasable.
+  4. **Read the `message` field.** Log it and look for validation clues — for example, a missing required field or an invalid quantity.
+</Accordion>
+
+<Accordion title="My token stopped working mid-session">
+  If a previously working token suddenly returns `401`, it has likely expired. To recover:
+
+  1. Use the `refresh_token` grant to exchange your refresh token for a new access token. You do not need to re-enter your client credentials for this.
+  2. Update wherever your token is stored (environment variable, secrets manager, etc.) with the new access token.
+  3. Resume your requests with the new token.
+
+  If you do not have a refresh token, re-authenticate using your client credentials to obtain a fresh token pair.
+</Accordion>
+
+<Accordion title="I'm not sure which field to trust — the HTTP code or the body">
+  Trust both, in order. The HTTP status code tells you whether the request reached the API and was understood at the transport level. The body-level `status` and `status_code` tell you whether the business logic operation succeeded.
+
+  In practice: if the HTTP code is `200` but `status` is `false` in the body, you have an application-level error (for example, insufficient balance or a validation failure). If the HTTP code is `401`, you will also see `status: false` and `status_code: 401` in the body — both layers agree.
+
+  Always parse the body. Never rely solely on the HTTP transport code.
+</Accordion>

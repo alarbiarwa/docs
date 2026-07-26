@@ -1,0 +1,107 @@
+{
+  "projectType": "api-service",
+  "projectName": "DaleelBusiness",
+  "projectDescription": "A B2B HTTP API for buying gift cards and e-vouchers programmatically, offering both a hierarchical Marketplace catalog and a flat Business catalog.",
+  "theme": "luma",
+  "primaryColor": "#ef7025",
+  "lightColor": "#eec9bc",
+  "darkColor": "#4fa1ab",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "authentication",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/api-surfaces",
+              "concepts/response-format",
+              "concepts/errors"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/marketplace-flow",
+              "guides/business-flow",
+              "guides/reconciliation"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Authentication",
+            "pages": [
+              "api-reference/auth/get-token"
+            ]
+          },
+          {
+            "group": "Marketplace API",
+            "pages": [
+              "api-reference/marketplace/list-categories",
+              "api-reference/marketplace/list-merchants",
+              "api-reference/marketplace/list-evouchers",
+              "api-reference/marketplace/check-evoucher",
+              "api-reference/marketplace/make-purchase",
+              "api-reference/marketplace/get-purchase",
+              "api-reference/marketplace/list-purchases",
+              "api-reference/marketplace/get-balance"
+            ]
+          },
+          {
+            "group": "Business API",
+            "pages": [
+              "api-reference/business/list-items",
+              "api-reference/business/check-item",
+              "api-reference/business/create-purchase",
+              "api-reference/business/get-purchase",
+              "api-reference/business/list-purchases",
+              "api-reference/business/get-balance"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Two API surfaces: Marketplace (hierarchical catalog with customer attribution) and Business (flat catalog with direct card delivery)",
+    "OAuth 2.0 authentication with password, client_credentials, and refresh_token grant types",
+    "Real-time availability and pricing checks before purchase",
+    "Card codes (code, serial, PIN, expiry, barcode) delivered directly in the purchase response",
+    "Idempotent purchases via client-supplied reference codes",
+    "Purchase history filtering by date range, reference, or customer ID",
+    "Account wallet balance endpoint",
+    "Bilingual catalog (Arabic and English) with per-request language selection"
+  ],
+  "publicApiSurface": [
+    "POST /api/marketplace/v1/oauth/token — get/refresh access token (Marketplace path)",
+    "POST /api/v1/oauth/token — get/refresh access token (Business path)",
+    "GET /api/marketplace/v1/get/categories-list — list catalog categories",
+    "GET /api/marketplace/v1/get/merchants-list — list merchants with stores",
+    "GET /api/marketplace/v1/get/evouchers-by-merchant/{id} — list e-vouchers by merchant",
+    "GET /api/marketplace/v1/get/evouchers-by-merchant/{id}/{store_id} — list e-vouchers by merchant and store",
+    "POST /api/marketplace/v1/purchase/check-evouchers — check e-voucher availability and pricing",
+    "POST /api/marketplace/v1/purchase/make — make a marketplace purchase",
+    "GET /api/marketplace/v1/purchase/check/{reference} — look up purchase by reference",
+    "GET /api/marketplace/v1/purchase/details/{id} — get purchase details by ID",
+    "POST /api/marketplace/v1/get/all-purchases — list purchases (Marketplace)",
+    "GET /api/marketplace/v1/get/balance — get account balance (Marketplace)",
+    "POST /api/v1/get_items — list items (Business)",
+    "POST /api/v1/check_item — check item availability and pricing (Business)",
+    "POST /api/v1/purchase — create a purchase (Business)",
+    "POST /api/v1/purchase_details — get purchase details (Business)",
+    "POST /api/v1/all_purchase — list purchases (Business)",
+    "POST /api/v1/get_balance — get account balance (Business)"
+  ]
+}

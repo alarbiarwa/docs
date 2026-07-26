@@ -1,0 +1,223 @@
+---
+title: "Business API Purchasing Flow: Catalog, Check, and Purchase"
+sidebarTitle: "Business Flow"
+description: "Use the Business API's flat catalog to filter items by category, product, or store — then check availability, purchase, and retrieve redeemable card codes."
+---
+
+The Business API offers a simpler, flat catalog model compared to the Marketplace API. Instead of navigating a hierarchy, you query items directly with optional filters and receive a single unified list. This makes it ideal for integrations where you already know which product or store you want to target. This guide takes you from catalog discovery through to card code delivery.
+
+<Steps>
+
+### List Available Items
+
+Fetch the product catalog by posting to `/api/v1/get_items`. All parameters are optional — omit them to retrieve the full catalog, or supply one or more filters to narrow the results.
+
+<CodeGroup>
+
+```bash Full Catalog (English)
+curl -X POST https://business.daleelstore.com/api/v1/get_items \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -H 'lang: en'
+```
+
+```bash Filter by Category
+curl -X POST https://business.daleelstore.com/api/v1/get_items \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -H 'lang: en' \
+  -d 'category_id=4'
+```
+
+```bash Filter by Product and Store
+curl -X POST https://business.daleelstore.com/api/v1/get_items \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -H 'lang: en' \
+  -d 'product_id=3' \
+  -d 'store_id=1'
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "items": [
+    {
+      "id": 31,
+      "category_id": 4,
+      "category": "App Stores",
+      "product_id": 3,
+      "product": "iTunes",
+      "store_id": 1,
+      "store": "US Store",
+      "amount": "$15",
+      "price": 53.72,
+      "has_vat": "yes",
+      "status": "inStock"
+    }
+  ]
+}
+```
+
+The `id` field in each item is the `item_id` you will pass to subsequent endpoints. The `status` field tells you whether stock is currently available (`"inStock"`).
+
+<Tip>
+  Use the `lang` header to control the language of catalog text such as `category` and `product` names. Pass `lang: ar` for Arabic or `lang: en` for English. This is particularly useful when displaying product names directly in a customer-facing interface.
+</Tip>
+
+### Check Item Availability
+
+Before committing to a purchase, verify that the item is in stock and preview the total cost including fees and VAT.
+
+```bash
+curl -X POST https://business.daleelstore.com/api/v1/check_item \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'item_id=31' \
+  -d 'qty=1'
+```
+
+**Response**
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "order_details": {
+    "total_price": 53.72,
+    "fees": 1.00,
+    "vat": 1.00,
+    "total_order": 55.72
+  },
+  "item": {
+    "id": 31,
+    "amount": "$15",
+    "status": "inStock"
+  }
+}
+```
+
+<Warning>
+  Only proceed to purchase if the item's `status` is `"inStock"`. If the item is unavailable, surface an appropriate message to your user rather than attempting the purchase.
+</Warning>
+
+### Purchase the Item
+
+Submit the purchase. At minimum, pass `item_id` and `qty`. You can also include a `reference` string — your own unique identifier for this order — which you can use to look it up later if needed.
+
+<CodeGroup>
+
+```bash Without Reference
+curl -X POST https://business.daleelstore.com/api/v1/purchase \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'item_id=31' \
+  -d 'qty=1'
+```
+
+```bash With Reference
+curl -X POST https://business.daleelstore.com/api/v1/purchase \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'item_id=31' \
+  -d 'qty=1' \
+  -d 'reference=MY-ORDER-9901'
+```
+
+</CodeGroup>
+
+**Success Response**
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "purchase_id": 21304401,
+  "reference": "",
+  "item": [
+    {
+      "card": "69771b135f3d2",
+      "serial": "323325025",
+      "pin": "6367",
+      "expiry_date": "2027-01-26",
+      "barcode_link": "https://daleelstore.com/ar/giftcards/cbhl651ea90835c68"
+    }
+  ],
+  "balance": 50000000000
+}
+```
+
+<Tip>
+  Always send a `reference` value, even though it is optional. If your HTTP connection drops before you receive the response, you can use your reference to retrieve the purchase result from `POST /api/v1/all_purchase` — avoiding the risk of a duplicate charge. See the [Reconciliation guide](/guides/reconciliation) for details.
+</Tip>
+
+### Extract Card Codes from `item[]`
+
+The `item` array in the purchase response contains one object per card purchased. Iterate over it to extract and deliver the codes to your customer.
+
+```javascript
+const { purchase_id, item: cards } = response;
+
+for (const card of cards) {
+  console.log("Code:   ", card.card);
+  console.log("Serial: ", card.serial);
+  console.log("PIN:    ", card.pin);
+  console.log("Expiry: ", card.expiry_date);
+  console.log("Barcode:", card.barcode_link);
+}
+```
+
+Each card object contains the following fields:
+
+| Field | Description |
+|---|---|
+| `card` | The redemption code |
+| `serial` | Serial number (required by some merchants during redemption) |
+| `pin` | PIN code (required by some merchants during redemption) |
+| `expiry_date` | Date after which the voucher is no longer valid |
+| `barcode_link` | URL to a scannable barcode image |
+
+Store `purchase_id` in your database immediately — you will need it if you want to look up this order later.
+
+### Look Up the Purchase (Optional)
+
+If you need to retrieve the full details of a completed purchase — for example, to re-display card codes or to audit a transaction — post the `purchase_id` to the details endpoint.
+
+```bash
+curl -X POST https://business.daleelstore.com/api/v1/purchase_details \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'purchase_id=21304401'
+```
+
+The response includes the full purchase record. Note that in the purchase details response, `item` is a single object (not an array) containing the card codes for that purchase.
+
+</Steps>
+
+## Check Your Balance
+
+You can query your current account balance at any time:
+
+```bash
+curl -X POST https://business.daleelstore.com/api/v1/get_balance \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "balance": 50000000000
+}
+```
+
+## Listing Past Purchases
+
+To retrieve a history of purchases, use the `all_purchase` endpoint. You can optionally filter by date range or reference:
+
+```bash
+curl -X POST https://business.daleelstore.com/api/v1/all_purchase \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'from_date=2023-04-13 19:59' \
+  -d 'to_date=2023-04-20 15:24'
+```
+
+For a full explanation of the purchase listing behavior, default limits, and reconciliation patterns, see the [Reconciliation guide](/guides/reconciliation).

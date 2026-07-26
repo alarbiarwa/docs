@@ -1,0 +1,70 @@
+---
+title: "List e-Voucher Categories — DaleelBusiness Marketplace"
+sidebarTitle: "List Categories"
+description: "Retrieve the full list of e-voucher categories in the DaleelBusiness marketplace, each with bilingual Arabic and English names and a unique category ID."
+---
+
+The categories endpoint returns every top-level grouping used to organise merchants and e-vouchers in the DaleelBusiness marketplace. Use the returned `id` values to filter or label products in your own UI. This endpoint requires no request body or query parameters — a simple authenticated `GET` is all you need.
+
+## Request
+
+<CodeGroup>
+```bash cURL
+curl --request GET \
+  --url https://business.daleelstore.com/api/marketplace/v1/get/categories-list \
+  --header "Authorization: Bearer YOUR_ACCESS_TOKEN"
+```
+</CodeGroup>
+
+## Response
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code for the operation. `200` indicates success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the request completed successfully, `false` otherwise.
+</ResponseField>
+
+<ResponseField name="categories" type="array">
+  List of category objects available in the marketplace.
+
+  <Expandable title="Category object">
+    <ResponseField name="id" type="integer">
+      Unique identifier for the category. Use this value when filtering merchants or e-vouchers by category in your own application.
+    </ResponseField>
+
+    <ResponseField name="name_ar" type="string">
+      Category name in Arabic.
+    </ResponseField>
+
+    <ResponseField name="name_en" type="string">
+      Category name in English.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example response
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "categories": [
+    {
+      "id": 1,
+      "name_ar": "منصات ألعاب",
+      "name_en": "Games Cards"
+    },
+    {
+      "id": 4,
+      "name_ar": "متاجر رقمية",
+      "name_en": "App Stores"
+    }
+  ]
+}
+```
+
+<Tip>
+  Cache the categories list on your end — it changes infrequently. Refresh it daily or on a webhook-triggered event rather than on every page load.
+</Tip>

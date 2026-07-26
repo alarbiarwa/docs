@@ -1,0 +1,138 @@
+---
+title: "Authenticating with the DaleelBusiness API via OAuth 2.0"
+sidebarTitle: "Authentication"
+description: "Obtain and manage Bearer tokens using three OAuth 2.0 grant types — password, client credentials, and refresh token — to authorize every API request."
+---
+
+Every request to the DaleelBusiness API must include a valid Bearer token in the `Authorization` header. Tokens are issued through an OAuth 2.0 token endpoint that both API surfaces share. This page explains how to get your credentials, which grant type to use for your integration pattern, and how to handle token expiry.
+
+## Getting Your Credentials
+
+DaleelBusiness API credentials (`client_id` and `client_secret`) are not self-serve. To receive your credentials, contact the DaleelBusiness partnerships team:
+
+**Email:** [business@daleelstore.com](mailto:business@daleelstore.com)
+
+Include a brief description of your integration use case. You will receive a `client_id`, `client_secret`, and (for password grant) a dedicated API username and password.
+
+## Token Endpoint
+
+Both API surfaces expose the same token endpoint. You may use either URL — they are functionally identical:
+
+```
+POST https://business.daleelstore.com/api/v1/oauth/token
+POST https://business.daleelstore.com/api/marketplace/v1/oauth/token
+```
+
+All token requests must be sent as `application/x-www-form-urlencoded` (standard HTML form encoding, not JSON).
+
+## Grant Types
+
+DaleelBusiness supports three OAuth 2.0 grant types. Choose the one that fits your integration:
+
+| Grant Type | Returns | Best For |
+|---|---|---|
+| `password` | `access_token` + `refresh_token` | Server-side apps that need long-lived sessions with renewal |
+| `client_credentials` | `access_token` only | Fully automated / machine-to-machine integrations |
+| `refresh_token` | New `access_token` + `refresh_token` | Renewing a password-grant session without re-entering credentials |
+
+<Tabs>
+  <Tab title="Password Grant">
+    The password grant authenticates using your API username and password alongside your client credentials. It returns both an `access_token` and a `refresh_token`, making it suitable for integrations where you want to maintain a long-lived session and renew tokens without storing your password permanently.
+
+    **Required fields:** `grant_type`, `scope`, `client_id`, `client_secret`, `username`, `password`
+
+    ```bash
+    curl -X POST https://business.daleelstore.com/api/v1/oauth/token \
+      -d 'grant_type=password' \
+      -d 'scope=*' \
+      -d 'client_id=YOUR_CLIENT_ID' \
+      -d 'client_secret=YOUR_CLIENT_SECRET' \
+      -d 'username=YOUR_API_USERNAME' \
+      -d 'password=YOUR_PASSWORD'
+    ```
+  </Tab>
+  <Tab title="Client Credentials Grant">
+    The client credentials grant authenticates using only your `client_id` and `client_secret` — no username or password required. It returns an `access_token` but no `refresh_token`. This is the simplest option for fully automated, server-to-server integrations where storing a username and password is undesirable.
+
+    **Required fields:** `grant_type`, `scope`, `client_id`, `client_secret`
+
+    ```bash
+    curl -X POST https://business.daleelstore.com/api/v1/oauth/token \
+      -d 'grant_type=client_credentials' \
+      -d 'scope=*' \
+      -d 'client_id=YOUR_CLIENT_ID' \
+      -d 'client_secret=YOUR_CLIENT_SECRET'
+    ```
+  </Tab>
+  <Tab title="Refresh Token Grant">
+    The refresh token grant exchanges a previously issued `refresh_token` for a new `access_token` and `refresh_token` pair. Use this to silently renew your session after the access token expires, without prompting for credentials again. Only available if you originally authenticated with the password grant.
+
+    **Required fields:** `grant_type`, `scope`, `client_id`, `client_secret`, `refresh_token`
+
+    ```bash
+    curl -X POST https://business.daleelstore.com/api/v1/oauth/token \
+      -d 'grant_type=refresh_token' \
+      -d 'scope=*' \
+      -d 'client_id=YOUR_CLIENT_ID' \
+      -d 'client_secret=YOUR_CLIENT_SECRET' \
+      -d 'refresh_token=YOUR_REFRESH_TOKEN'
+    ```
+  </Tab>
+</Tabs>
+
+## Token Response
+
+A successful token request returns a JSON object with your access token and its metadata:
+
+```json
+{
+  "token_type": "Bearer",
+  "expires_in": 31622400,
+  "access_token": "<ACCESS_TOKEN>",
+  "refresh_token": "<REFRESH_TOKEN>"
+}
+```
+
+<Note>
+  The `expires_in` value is **31,622,400 seconds** — approximately one year. You do not need to refresh tokens frequently. Store your token securely and reuse it for all requests until it expires. The `refresh_token` field is only present when using the password grant.
+</Note>
+
+## Using Your Token
+
+Include the token in the `Authorization` header of every API request using the `Bearer` scheme:
+
+```bash
+curl https://business.daleelstore.com/api/v1/get_balance \
+  -X POST \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+Replace `YOUR_ACCESS_TOKEN` with the `access_token` value from the token response. This header is required on all endpoints across both the Business API and the Marketplace API.
+
+## Token Expiry and Refresh Strategy
+
+Because tokens are valid for approximately one year, most integrations can simply store the access token at startup and reuse it indefinitely. However, you should design your integration to handle token expiry gracefully:
+
+1. **Persist your token** — Store the `access_token` (and `refresh_token` if using password grant) in a secure location such as an environment variable or secrets manager.
+2. **Detect expiry** — When you receive a `401 Unauthenticated` response, treat it as a signal that your token has expired.
+3. **Renew automatically** — Re-authenticate using your preferred grant type and update your stored token before retrying the failed request.
+
+<Tip>
+  For long-running production services, consider proactively refreshing your token a few days before the `expires_in` deadline rather than waiting for a live request to fail.
+</Tip>
+
+## Authentication Errors
+
+<Warning>
+  If your token is missing, malformed, or expired, the API returns a `401` response:
+
+  ```json
+  {
+    "status_code": 401,
+    "status": false,
+    "message": "Unauthenticated."
+  }
+  ```
+
+  When you see this error, verify that your `Authorization` header is correctly formatted as `Bearer <token>` with no extra spaces or line breaks. If the token is correct, it may have expired — re-authenticate using your grant type to obtain a fresh token.
+</Warning>

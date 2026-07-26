@@ -1,0 +1,220 @@
+---
+title: "Get Access Token — DaleelBusiness OAuth 2.0 Guide"
+sidebarTitle: "Get Token"
+description: "Obtain a Bearer access token using the password, client_credentials, or refresh_token grant type to authenticate all DaleelBusiness API requests."
+---
+
+The DaleelBusiness API uses OAuth 2.0 Bearer tokens for authentication. Before calling any other endpoint, you must obtain an access token by posting your credentials to the token endpoint. Two identical URLs are available — use whichever fits your integration:
+
+- `POST https://business.daleelstore.com/api/v1/oauth/token`
+- `POST https://business.daleelstore.com/api/marketplace/v1/oauth/token`
+
+All requests must be sent with the `Content-Type: application/x-www-form-urlencoded` header. Once you have an access token, include it on every subsequent request as `Authorization: Bearer <ACCESS_TOKEN>`.
+
+<Note>
+  Tokens issued by this endpoint are long-lived — they expire after approximately **366 days** (`expires_in: 31622400` seconds). Store your access token and refresh token securely (for example, in an encrypted secrets manager) and never expose them in client-side code or version control.
+</Note>
+
+---
+
+## Grant Types
+
+Choose the grant type that matches your use case:
+
+| Grant type | Best for |
+|---|---|
+| `password` | Server-side integrations where you authenticate as a named merchant user |
+| `client_credentials` | Machine-to-machine integrations with no user context |
+| `refresh_token` | Rotating an access token before or after it expires, without re-entering credentials |
+
+---
+
+## Request
+
+<Tabs>
+  <Tab title="password">
+    Authenticate using a merchant username and password alongside your client credentials. This grant returns both an `access_token` and a `refresh_token`.
+
+    ```bash
+    curl -X POST https://business.daleelstore.com/api/v1/oauth/token \
+      -d 'grant_type=password' \
+      -d 'scope=*' \
+      -d 'client_id=1' \
+      -d 'client_secret=YOUR_CLIENT_SECRET' \
+      -d 'username=merchants.api@daleelstore.com' \
+      -d 'password=YOUR_PASSWORD'
+    ```
+
+    <ParamField body="grant_type" type="string" required>
+      Must be `password` for this grant type.
+    </ParamField>
+
+    <ParamField body="scope" type="string" required>
+      The requested permission scope. Always pass `*` to request full access.
+    </ParamField>
+
+    <ParamField body="client_id" type="string" required>
+      Your OAuth client ID, issued when your account was provisioned.
+    </ParamField>
+
+    <ParamField body="client_secret" type="string" required>
+      Your OAuth client secret. Keep this value confidential at all times.
+    </ParamField>
+
+    <ParamField body="username" type="string" required>
+      The email address of the merchant user you are authenticating as (for example, `merchants.api@daleelstore.com`).
+    </ParamField>
+
+    <ParamField body="password" type="string" required>
+      The password associated with the merchant user account.
+    </ParamField>
+  </Tab>
+
+  <Tab title="client_credentials">
+    Authenticate using only your client ID and secret, with no user context. This grant returns an `access_token` only — no `refresh_token` is issued.
+
+    ```bash
+    curl -X POST https://business.daleelstore.com/api/v1/oauth/token \
+      -d 'grant_type=client_credentials' \
+      -d 'scope=*' \
+      -d 'client_id=1' \
+      -d 'client_secret=YOUR_CLIENT_SECRET'
+    ```
+
+    <ParamField body="grant_type" type="string" required>
+      Must be `client_credentials` for this grant type.
+    </ParamField>
+
+    <ParamField body="scope" type="string" required>
+      The requested permission scope. Always pass `*` to request full access.
+    </ParamField>
+
+    <ParamField body="client_id" type="string" required>
+      Your OAuth client ID, issued when your account was provisioned.
+    </ParamField>
+
+    <ParamField body="client_secret" type="string" required>
+      Your OAuth client secret. Keep this value confidential at all times.
+    </ParamField>
+  </Tab>
+
+  <Tab title="refresh_token">
+    Exchange a previously issued `refresh_token` for a new `access_token` and a new `refresh_token`. Use this grant to rotate credentials without requiring the user to re-enter their password.
+
+    ```bash
+    curl -X POST https://business.daleelstore.com/api/v1/oauth/token \
+      -d 'grant_type=refresh_token' \
+      -d 'scope=*' \
+      -d 'client_id=1' \
+      -d 'client_secret=YOUR_CLIENT_SECRET' \
+      -d 'refresh_token=YOUR_REFRESH_TOKEN'
+    ```
+
+    <ParamField body="grant_type" type="string" required>
+      Must be `refresh_token` for this grant type.
+    </ParamField>
+
+    <ParamField body="scope" type="string" required>
+      The requested permission scope. Always pass `*` to request full access.
+    </ParamField>
+
+    <ParamField body="client_id" type="string" required>
+      Your OAuth client ID, issued when your account was provisioned.
+    </ParamField>
+
+    <ParamField body="client_secret" type="string" required>
+      Your OAuth client secret. Keep this value confidential at all times.
+    </ParamField>
+
+    <ParamField body="refresh_token" type="string" required>
+      The refresh token returned by a previous `password` or `refresh_token` grant request. Each refresh token can only be used once — replace your stored value with the new `refresh_token` returned in the response.
+    </ParamField>
+  </Tab>
+</Tabs>
+
+---
+
+## Response
+
+### 200 — Success
+
+<Tabs>
+  <Tab title="password / refresh_token grants">
+    Both the `password` and `refresh_token` grants return a full token pair.
+
+    ```json
+    {
+      "token_type": "Bearer",
+      "expires_in": 31622400,
+      "access_token": "<ACCESS_TOKEN>",
+      "refresh_token": "<REFRESH_TOKEN>"
+    }
+    ```
+
+    <ResponseField name="token_type" type="string">
+      The token scheme. Always `"Bearer"`. Include this value in the `Authorization` header of every API request: `Authorization: Bearer <ACCESS_TOKEN>`.
+    </ResponseField>
+
+    <ResponseField name="expires_in" type="integer">
+      Lifetime of the access token in seconds. Currently `31622400` (approximately 366 days).
+    </ResponseField>
+
+    <ResponseField name="access_token" type="string">
+      The Bearer token to attach to all subsequent API requests. Treat this value like a password — never log it or expose it to untrusted parties.
+    </ResponseField>
+
+    <ResponseField name="refresh_token" type="string">
+      A single-use token you can exchange for a new access token using the `refresh_token` grant. Store this securely alongside your access token.
+    </ResponseField>
+  </Tab>
+
+  <Tab title="client_credentials grant">
+    The `client_credentials` grant returns an access token only — no refresh token is issued.
+
+    ```json
+    {
+      "token_type": "Bearer",
+      "expires_in": 31622400,
+      "access_token": "<ACCESS_TOKEN>"
+    }
+    ```
+
+    <ResponseField name="token_type" type="string">
+      The token scheme. Always `"Bearer"`. Include this value in the `Authorization` header of every API request: `Authorization: Bearer <ACCESS_TOKEN>`.
+    </ResponseField>
+
+    <ResponseField name="expires_in" type="integer">
+      Lifetime of the access token in seconds. Currently `31622400` (approximately 366 days).
+    </ResponseField>
+
+    <ResponseField name="access_token" type="string">
+      The Bearer token to attach to all subsequent API requests. Treat this value like a password — never log it or expose it to untrusted parties.
+    </ResponseField>
+  </Tab>
+</Tabs>
+
+### 401 — Unauthenticated
+
+<Warning>
+  If any of your credentials are incorrect — wrong `client_secret`, invalid `username`/`password`, or an already-used `refresh_token` — the API returns a `401 Unauthenticated` error. Double-check your credentials and ensure you are not reusing a refresh token that has already been rotated.
+</Warning>
+
+```json
+{
+  "status_code": 401,
+  "status": false,
+  "message": "Unauthenticated."
+}
+```
+
+<ResponseField name="status_code" type="integer">
+  The HTTP status code of the error. `401` indicates an authentication failure.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  Always `false` for error responses.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  A human-readable description of the error. For authentication failures this is `"Unauthenticated."`.
+</ResponseField>

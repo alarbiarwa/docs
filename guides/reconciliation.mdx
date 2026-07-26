@@ -1,0 +1,181 @@
+---
+title: "Purchase Tracking, Idempotency, and Reconciliation"
+sidebarTitle: "Reconciliation"
+description: "Use the reference field to recover lost responses, check purchase status, and run date-range reports across the Marketplace and Business APIs."
+---
+
+Network failures happen. A request can reach the DaleelBusiness servers and succeed on the backend, yet your client never receives the HTTP response. Without a recovery strategy, you risk either silently losing a completed purchase — or worse, submitting a duplicate and being charged twice. This guide explains how to use the `reference` field as an idempotency key, how to look up purchases after the fact, and how to run reconciliation reports across both APIs.
+
+## The `reference` Field
+
+Every purchase endpoint accepts a `reference` string that you define. Think of it as your own order ID. It ties the DaleelBusiness purchase record back to a record in your system, and it gives you a reliable lookup key if the HTTP response is ever lost.
+
+<Tabs>
+  <Tab title="Marketplace API">
+    The `reference` field is **required** on every purchase request to `POST /api/marketplace/v1/purchase/make`. The API will reject requests that omit it or reuse an existing reference.
+
+    Once a purchase is submitted, you can look it up at any time using:
+
+    ```bash
+    curl https://business.daleelstore.com/api/marketplace/v1/purchase/check/DS2023112 \
+      -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+    ```
+
+    This returns the full purchase record — including `cards[]` and `purchase_status` — regardless of whether the original response was received.
+  </Tab>
+  <Tab title="Business API">
+    The `reference` field is **optional** on `POST /api/v1/purchase`, but you should treat it as required in your integration. Without it, your only recovery option is to search purchase history by date range.
+
+    With a reference, you can look up the purchase via `POST /api/v1/all_purchase`:
+
+    ```bash
+    curl -X POST https://business.daleelstore.com/api/v1/all_purchase \
+      -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+      -d 'reference=MY-ORDER-9901'
+    ```
+
+    <Tip>
+      Always send a `reference` on Business API purchases, even though it is not enforced. Doing so makes idempotency straightforward: generate a reference before the request, store it immediately, and use it to look up the outcome if the response is lost.
+    </Tip>
+  </Tab>
+</Tabs>
+
+## Recovery Workflow
+
+If you submit a purchase and do not receive a response, follow this pattern before retrying:
+
+<Steps>
+
+### Check Before Retrying
+
+Look up the purchase using your `reference`. If a record is found and `purchase_status` is `complete` or `in_progress`, **do not submit a new purchase request**.
+
+<CodeGroup>
+
+```bash Marketplace — Check by Reference
+curl https://business.daleelstore.com/api/marketplace/v1/purchase/check/DS2023112 \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+```bash Business — Filter by Reference
+curl -X POST https://business.daleelstore.com/api/v1/all_purchase \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'reference=MY-ORDER-9901'
+```
+
+</CodeGroup>
+
+### Interpret the Status
+
+The Marketplace API returns a `purchase_status` field on every purchase record:
+
+| Status | Meaning | Action |
+|---|---|---|
+| `complete` | Purchase succeeded | Extract `cards[]` from the response and deliver to your customer |
+| `in_progress` | Processing; not yet settled | Wait and poll again after a short delay |
+| `failed` | Purchase failed | Your balance was not charged; it is safe to retry with a **new** reference |
+
+<Note>
+  The Business API does not expose a `purchase_status` field. A successful response always contains the `item[]` array with card codes. If you look up a Business API purchase and find a record, the purchase completed successfully.
+</Note>
+
+### Retry Only on Confirmed Failure
+
+Only submit a new purchase if the lookup confirms no matching record exists, or if the Marketplace `purchase_status` is `failed`. When retrying, generate a **new, unique `reference`** — never reuse a previous one.
+
+</Steps>
+
+## Listing Purchases with Date Filters
+
+Both APIs let you retrieve a list of past purchases. You can filter by date range, and the Marketplace API also supports filtering by `reference` and `marketplace_customer_id`.
+
+### Date Format
+
+All date parameters use the format `yyyy-mm-dd HH:mm` (24-hour time, no seconds).
+
+<Note>
+  If you do not supply `from_date` and `to_date`, the API returns your **50 most recent purchases**. To retrieve older records or a specific window, always include both date parameters.
+</Note>
+
+### Marketplace API
+
+<CodeGroup>
+
+```bash Date Range
+curl -X POST https://business.daleelstore.com/api/marketplace/v1/get/all-purchases \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'from_date=2023-04-13 19:59' \
+  -d 'to_date=2023-04-20 15:24'
+```
+
+```bash Filter by Reference
+curl -X POST https://business.daleelstore.com/api/marketplace/v1/get/all-purchases \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'reference=DS2023112'
+```
+
+```bash Filter by Customer
+curl -X POST https://business.daleelstore.com/api/marketplace/v1/get/all-purchases \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'marketplace_customer_id=1'
+```
+
+</CodeGroup>
+
+### Business API
+
+<CodeGroup>
+
+```bash Date Range
+curl -X POST https://business.daleelstore.com/api/v1/all_purchase \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'from_date=2023-04-13 19:59' \
+  -d 'to_date=2023-04-20 15:24'
+```
+
+```bash Filter by Reference
+curl -X POST https://business.daleelstore.com/api/v1/all_purchase \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'reference=MY-ORDER-9901'
+```
+
+</CodeGroup>
+
+## Purchase Summary Object
+
+Both APIs return a list of purchase summary objects when you call the listing endpoints. Each object contains the following fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `purchase_id` | integer | Unique DaleelBusiness purchase identifier |
+| `reference` | string | Your reference string, if supplied |
+| `item_id` | integer | The e-voucher SKU that was purchased |
+| `qty` | integer | Number of units purchased |
+| `total_price` | number | Face-value price of the item(s) |
+| `fees` | number | Transaction fees applied |
+| `vat` | number | VAT applied |
+| `total_order` | number | Total amount deducted from your balance (`total_price + fees + vat`) |
+| `purchase_at` | string | Timestamp of the purchase in `yyyy-mm-dd HH:mm:ss` format |
+
+<Tip>
+  Use `total_order` — not `total_price` — when reconciling against your account balance deductions. It is the true amount charged per transaction.
+</Tip>
+
+## Reconciliation Checklist
+
+Use this checklist when auditing your integration or investigating a discrepancy:
+
+<CardGroup cols={2}>
+  <Card title="Always Store `purchase_id`" icon="database">
+    Persist the `purchase_id` from every successful response immediately. It is the most reliable lookup key.
+  </Card>
+  <Card title="Always Send `reference`" icon="tag">
+    Generate a unique reference before every purchase request and store it before sending. It is your recovery key if the response is lost.
+  </Card>
+  <Card title="Check Before Retrying" icon="rotate">
+    Before issuing a retry, look up by reference to confirm the original request did not already succeed. Duplicate purchases are not automatically reversed.
+  </Card>
+  <Card title="Use Date Filters for Reports" icon="calendar">
+    Supply both `from_date` and `to_date` for any reporting query. Without them you only receive the 50 most recent records.
+  </Card>
+</CardGroup>

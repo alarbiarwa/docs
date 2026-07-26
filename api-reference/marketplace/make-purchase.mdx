@@ -1,0 +1,172 @@
+---
+title: "Make a Purchase — Buy e-Vouchers via DaleelBusiness API"
+sidebarTitle: "Make Purchase"
+description: "Submit a purchase order for one or more e-voucher units; on success, returns the voucher codes, serial numbers, and your updated account balance."
+---
+
+This is the core transaction endpoint. It deducts the order total from your DaleelBusiness account balance and, on success, returns one or more ready-to-use voucher codes in the `cards` array. You should call [Check e-Voucher Availability](/api-reference/marketplace/check-evoucher) first to verify stock and confirm the exact amount that will be charged.
+
+The `reference` field is your own unique identifier for this order (e.g. your internal order ID). You will use it to look up the purchase later via [Get Purchase Details](/api-reference/marketplace/get-purchase). Make sure it is unique across all of your purchases — submitting a duplicate `reference` will result in an error.
+
+<Warning>
+  Purchases are **irreversible**. Once `purchase_status` is `complete`, the balance has been deducted and the voucher codes are live. Always verify `item_id` and `qty` before submitting.
+</Warning>
+
+## Request
+
+<CodeGroup>
+```bash cURL
+curl --request POST \
+  --url https://business.daleelstore.com/api/marketplace/v1/purchase/make \
+  --header "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  --header "Content-Type: application/x-www-form-urlencoded" \
+  --data "item_id=31&qty=1&reference=DS2023112&marketplace_customer_id=1"
+```
+</CodeGroup>
+
+## Body parameters
+
+<ParamField body="item_id" type="integer" required>
+  The unique identifier of the e-voucher to purchase. Use the `id` field returned by the [List e-Vouchers](/api-reference/marketplace/list-evouchers) endpoint.
+</ParamField>
+
+<ParamField body="qty" type="integer" required>
+  The number of voucher units to purchase. Must be a positive integer. The `cards` array in the response will contain exactly this many entries on success.
+</ParamField>
+
+<ParamField body="reference" type="string" required>
+  Your unique reference string for this order (e.g. your internal order ID or invoice number). Must be unique across all purchases made with your account. You can use this value to retrieve the purchase later via the [Get Purchase Details](/api-reference/marketplace/get-purchase) endpoint.
+</ParamField>
+
+<ParamField body="marketplace_customer_id" type="string">
+  An optional identifier for the end customer on your platform. This value is stored against the purchase and returned in subsequent lookups, making it easier to filter purchases by customer.
+</ParamField>
+
+## Response
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code for the operation. `200` indicates success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the purchase was accepted and processed.
+</ResponseField>
+
+<ResponseField name="purchase_id" type="integer">
+  DaleelBusiness's unique identifier for this purchase. Use this with the [Get Purchase Details](/api-reference/marketplace/get-purchase) endpoint to retrieve the order by ID.
+</ResponseField>
+
+<ResponseField name="purchase_status" type="string">
+  Current status of the purchase. Possible values:
+
+  | Value | Meaning |
+  |---|---|
+  | `complete` | Purchase succeeded; voucher codes are in the `cards` array. |
+  | `in_progress` | Purchase is still being processed; poll [Get Purchase Details](/api-reference/marketplace/get-purchase) until the status changes. |
+  | `failed` | Purchase failed; your balance has not been deducted. |
+</ResponseField>
+
+<ResponseField name="reference" type="string">
+  The client reference you submitted with the request.
+</ResponseField>
+
+<ResponseField name="marketplace_customer_id" type="string">
+  The customer identifier you submitted, or an empty string if none was provided.
+</ResponseField>
+
+<ResponseField name="item_id" type="integer">
+  The e-voucher ID that was purchased.
+</ResponseField>
+
+<ResponseField name="item_info" type="string">
+  Display name or descriptive label for the purchased e-voucher.
+</ResponseField>
+
+<ResponseField name="qty" type="integer">
+  Number of units purchased.
+</ResponseField>
+
+<ResponseField name="total_price" type="number">
+  Subtotal for the order before fees and VAT.
+</ResponseField>
+
+<ResponseField name="fees" type="number">
+  Transaction or service fees charged for this order.
+</ResponseField>
+
+<ResponseField name="vat" type="number">
+  VAT amount charged for this order.
+</ResponseField>
+
+<ResponseField name="total_order" type="number">
+  Final amount deducted from your account balance (`total_price + fees + vat`).
+</ResponseField>
+
+<ResponseField name="purchase_at" type="string">
+  Timestamp of when the purchase was created, formatted as `YYYY-MM-DD HH:mm:ss`.
+</ResponseField>
+
+<ResponseField name="cards" type="array">
+  List of voucher code objects delivered by this purchase. Contains one entry per unit purchased.
+
+  <Expandable title="Card object">
+    <ResponseField name="card" type="string">
+      The gift card or voucher code to redeem.
+    </ResponseField>
+
+    <ResponseField name="serial" type="string">
+      Serial number associated with the voucher.
+    </ResponseField>
+
+    <ResponseField name="pin" type="string">
+      PIN required to redeem the voucher, if applicable.
+    </ResponseField>
+
+    <ResponseField name="expiry_date" type="string">
+      Expiry date of the voucher in `YYYY-MM-DD` format.
+    </ResponseField>
+
+    <ResponseField name="barcode_link" type="string">
+      URL to a printable barcode page for the voucher, where supported.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="balance" type="number">
+  Your remaining DaleelBusiness account balance after this purchase.
+</ResponseField>
+
+### Example response
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "purchase_id": 21304401,
+  "purchase_status": "complete",
+  "reference": "DS2023112",
+  "marketplace_customer_id": "",
+  "item_id": 30,
+  "item_info": "iTunes $15 US",
+  "qty": 1,
+  "total_price": 7.5,
+  "fees": 1,
+  "vat": 1,
+  "total_order": 9.5,
+  "purchase_at": "2026-01-11 10:33:37",
+  "cards": [
+    {
+      "card": "697718d12ea23",
+      "serial": "428695229",
+      "pin": "4820",
+      "expiry_date": "2027-01-26",
+      "barcode_link": "https://daleelstore.com/ar/giftcards/cbhl651ea90835c68"
+    }
+  ],
+  "balance": 50000000000
+}
+```
+
+<Note>
+  If `purchase_status` returns `in_progress`, do **not** re-submit the order. Instead, poll [Get Purchase Details](/api-reference/marketplace/get-purchase) using your `reference` or `purchase_id` until the status resolves to `complete` or `failed`.
+</Note>

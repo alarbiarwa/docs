@@ -1,0 +1,140 @@
+---
+title: "List Available Gift Card Items — DaleelBusiness API"
+sidebarTitle: "List Items"
+description: "Browse all purchasable gift cards and e-vouchers on DaleelBusiness. Filter by category, product, or store to narrow results for your use case."
+---
+
+Use this endpoint to browse all items available for purchase through your DaleelBusiness account. You can narrow results by passing an optional `category_id`, `product_id`, or `store_id` in the request body. Set the `lang` header to control whether item names and descriptions are returned in Arabic or English.
+
+## Request
+
+<ParamField header="Authorization" type="string" required>
+  Your bearer token. Pass as `Bearer YOUR_ACCESS_TOKEN`.
+</ParamField>
+
+<ParamField header="lang" type="string">
+  Language for item labels and descriptions. Accepted values: `ar` (Arabic) or `en` (English). Defaults to `ar` when omitted.
+</ParamField>
+
+<ParamField body="category_id" type="integer">
+  Filter results to a specific category. Omit to return items across all categories.
+</ParamField>
+
+<ParamField body="product_id" type="integer">
+  Filter results to a specific product. Omit to return all products.
+</ParamField>
+
+<ParamField body="store_id" type="integer">
+  Filter results to a specific store. Omit to return items from all stores.
+</ParamField>
+
+## Response
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code. `200` on success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the request succeeded.
+</ResponseField>
+
+<ResponseField name="items" type="array">
+  List of available item objects.
+
+  <Expandable title="Item object">
+    <ResponseField name="id" type="integer">
+      Unique identifier for this item. Pass this value as `item_id` when checking availability or creating a purchase.
+    </ResponseField>
+
+    <ResponseField name="category_id" type="integer">
+      ID of the category this item belongs to.
+    </ResponseField>
+
+    <ResponseField name="category" type="string">
+      Human-readable category name, localised according to your `lang` header.
+    </ResponseField>
+
+    <ResponseField name="product_id" type="integer">
+      ID of the product this item represents.
+    </ResponseField>
+
+    <ResponseField name="product" type="string">
+      Human-readable product name, localised according to your `lang` header.
+    </ResponseField>
+
+    <ResponseField name="store_id" type="integer">
+      ID of the store region this item is sold through.
+    </ResponseField>
+
+    <ResponseField name="store" type="string">
+      Human-readable store name, localised according to your `lang` header.
+    </ResponseField>
+
+    <ResponseField name="amount" type="string">
+      Face value of the card or voucher (e.g. `"$15"`).
+    </ResponseField>
+
+    <ResponseField name="description" type="string">
+      Short marketing description.
+    </ResponseField>
+
+    <ResponseField name="long_description" type="string">
+      Extended description with redemption instructions or terms.
+    </ResponseField>
+
+    <ResponseField name="cover" type="string">
+      Absolute URI of the item's cover image.
+    </ResponseField>
+
+    <ResponseField name="logo" type="string">
+      Absolute URI of the product or brand logo.
+    </ResponseField>
+
+    <ResponseField name="price" type="number">
+      Price you will be charged per unit, in your account currency.
+    </ResponseField>
+
+    <ResponseField name="has_vat" type="string">
+      Whether VAT is included in the price. `"yes"` or `"no"`.
+    </ResponseField>
+
+    <ResponseField name="status" type="string">
+      Current stock status. `"inStock"` indicates the item is ready to purchase.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Example
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://business.daleelstore.com/api/v1/get_items \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -H 'lang: en' \
+  -d 'category_id=4'
+```
+
+</CodeGroup>
+
+```json Response
+{
+  "status_code": 200,
+  "status": true,
+  "items": [
+    {
+      "id": 31,
+      "category_id": 4,
+      "category": "App Stores",
+      "product_id": 3,
+      "product": "iTunes",
+      "store_id": 1,
+      "store": "US Store",
+      "amount": "$15",
+      "price": 53.72,
+      "has_vat": "yes",
+      "status": "inStock"
+    }
+  ]
+}
+```

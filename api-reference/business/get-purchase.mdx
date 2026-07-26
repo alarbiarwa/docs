@@ -1,0 +1,128 @@
+---
+title: "POST /api/v1/purchase_details — Get Purchase Details"
+sidebarTitle: "Get Purchase"
+description: "Fetch the full details of a single purchase by ID, including card credentials, pricing breakdown, and the original order timestamp."
+---
+
+Use this endpoint to retrieve a previously completed purchase at any time. The response mirrors what was returned when the purchase was created, and also includes a full pricing breakdown showing the item price, fees, VAT, and the total amount deducted from your balance. This is useful for displaying receipts, auditing transactions, or recovering card credentials if they were not stored at purchase time.
+
+## Request
+
+<ParamField header="Authorization" type="string" required>
+  Your bearer token. Pass as `Bearer YOUR_ACCESS_TOKEN`.
+</ParamField>
+
+<ParamField body="purchase_id" type="integer" required>
+  The unique identifier of the purchase to retrieve. This is the `purchase_id` value returned when the purchase was created.
+</ParamField>
+
+## Response
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code. `200` on success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the request succeeded.
+</ResponseField>
+
+<ResponseField name="purchase_id" type="integer">
+  The unique DaleelBusiness identifier for this purchase.
+</ResponseField>
+
+<ResponseField name="reference" type="string">
+  The client-side reference value supplied at purchase time, or an empty string if none was provided.
+</ResponseField>
+
+<ResponseField name="item_id" type="integer">
+  The ID of the item that was purchased.
+</ResponseField>
+
+<ResponseField name="qty" type="integer">
+  Number of units purchased.
+</ResponseField>
+
+<ResponseField name="total_price" type="number">
+  Sum of unit prices before fees and VAT.
+</ResponseField>
+
+<ResponseField name="fees" type="number">
+  Service fees applied to this order.
+</ResponseField>
+
+<ResponseField name="vat" type="number">
+  VAT amount applied to this order.
+</ResponseField>
+
+<ResponseField name="total_order" type="number">
+  Total amount deducted from your account balance.
+</ResponseField>
+
+<ResponseField name="purchase_at" type="string">
+  Timestamp when the purchase was completed, in `YYYY-MM-DD HH:mm:ss` format (UTC).
+</ResponseField>
+
+<ResponseField name="item" type="object">
+  Card credentials for this purchase. This is a single object containing the redeemable card details.
+
+  <Expandable title="item fields">
+    <ResponseField name="card" type="string">
+      The gift card or voucher code to be redeemed.
+    </ResponseField>
+
+    <ResponseField name="serial" type="string">
+      Serial number of the card.
+    </ResponseField>
+
+    <ResponseField name="pin" type="string">
+      PIN associated with the card, where applicable.
+    </ResponseField>
+
+    <ResponseField name="expiry_date" type="string">
+      Date on which this card expires, in `YYYY-MM-DD` format.
+    </ResponseField>
+
+    <ResponseField name="barcode_link" type="string">
+      Absolute URI to a page displaying the barcode representation of this card.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<Note>
+  `item` is returned as a single object in this response. To retrieve the complete set of card credentials for a multi-unit order, use the `item` array returned by [Create Purchase](/api-reference/business/create-purchase) at the time of purchase, or call this endpoint once per `purchase_id` if the units were purchased separately.
+</Note>
+
+## Example
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://business.daleelstore.com/api/v1/purchase_details \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'purchase_id=21304401'
+```
+
+</CodeGroup>
+
+```json Response
+{
+  "status_code": 200,
+  "status": true,
+  "purchase_id": 21304401,
+  "reference": "",
+  "item_id": 1,
+  "qty": 1,
+  "total_price": 25,
+  "fees": 1,
+  "vat": 1,
+  "total_order": 27,
+  "purchase_at": "2023-03-01 12:25:48",
+  "item": {
+    "card": "5eb71bfe52262",
+    "serial": "5eb71bfe52298",
+    "pin": "12312312",
+    "expiry_date": "2024-10-10",
+    "barcode_link": "https://daleelstore.com/ar/giftcards/cbhl651ea90835c68"
+  }
+}
+```

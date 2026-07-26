@@ -1,0 +1,57 @@
+---
+title: "DaleelBusiness API: B2B Gift Card Purchasing Platform"
+sidebarTitle: "Introduction"
+description: "Programmatically browse, check availability, and purchase gift cards and e-vouchers through two purpose-built API surfaces with bilingual support."
+---
+
+DaleelBusiness is a B2B HTTP API that lets your business buy gift cards and e-vouchers programmatically — no manual ordering, no dashboards. Whether you're building a rewards platform, running employee incentive programs, or reselling digital goods, DaleelBusiness delivers card codes directly in your API response the moment a purchase is made.
+
+## Two API Surfaces
+
+DaleelBusiness exposes two distinct API surfaces, each optimized for a different integration pattern. Both share the same base URL (`https://business.daleelstore.com`), the same OAuth 2.0 authentication, and the same response envelope format.
+
+<CardGroup cols={2}>
+  <Card title="Marketplace API" icon="store" href="/guides/marketplace-flow">
+    **Base path:** `/api/marketplace/v1`
+
+    A hierarchical catalog organized into **Categories → Merchants → e-Vouchers**. Designed for platforms that serve end customers — each request can carry a `marketplace_customer_id` to attribute purchases to specific users in your system.
+  </Card>
+  <Card title="Business API" icon="briefcase" href="/guides/business-flow">
+    **Base path:** `/api/v1`
+
+    A flat item catalog built for direct B2B purchasing. Browse items, check pricing and availability, and receive card codes instantly in the purchase response. The fastest path from API call to redeemable code.
+  </Card>
+</CardGroup>
+
+### Which surface should you use?
+
+Use the **Marketplace API** when your product has end customers you want to track — for example, a loyalty app where each user has their own purchase history and attribution. Its hierarchical catalog structure makes it easier to build browsable storefronts.
+
+Use the **Business API** when you need a straightforward integration for bulk or programmatic purchasing without per-customer attribution. It's simpler to get started with and is the surface covered in the [Quickstart](/quickstart).
+
+## Key Capabilities
+
+**Catalog browsing** — Query the full catalog of available gift cards and e-vouchers, filterable by category, product, or store. Both API surfaces return real-time inventory status so you always know what's available before placing an order.
+
+**Availability and pricing checks** — Before committing to a purchase, verify that an item is in stock and retrieve a full order breakdown — including price, fees, VAT, and whether your account balance covers the order.
+
+**Instant card delivery** — Card codes, serial numbers, PINs, expiry dates, and barcode links are returned directly in the purchase response. There is no polling or webhook step; the code is yours the moment the API responds.
+
+**Reconciliation support** — Every purchase returns a `purchase_id` you can store for auditing and reconciliation against your account balance.
+
+**Bilingual support** — The API supports both Arabic and English, reflecting DaleelBusiness's regional focus in the Middle East and Gulf markets.
+
+## Getting Started
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/authentication">
+    Get your credentials and learn how to obtain, use, and refresh access tokens using OAuth 2.0.
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Make your first purchase in minutes with a step-by-step walkthrough of the Business API end-to-end flow.
+  </Card>
+</CardGroup>
+
+<Note>
+  All API requests require a valid Bearer token. Before calling any endpoint, follow the [Authentication](/authentication) guide to obtain your `access_token`.
+</Note>

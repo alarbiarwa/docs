@@ -1,0 +1,102 @@
+---
+title: "Marketplace vs. Business API: Choosing Your Surface"
+sidebarTitle: "API Surfaces"
+description: "Understand the two DaleelBusiness API surfaces, their catalog structures, and how to pick the right one for your integration."
+---
+
+DaleelBusiness exposes two distinct API surfaces under the same base URL (`https://business.daleelstore.com`). Both share the same OAuth token and the same response envelope, but they differ in catalog structure, customer attribution capabilities, and intended use cases. Choosing the right surface upfront saves significant refactoring later.
+
+## The Two Surfaces at a Glance
+
+<CardGroup cols={2}>
+  <Card title="Marketplace API" icon="store">
+    Path prefix: `/api/marketplace/v1`
+
+    Built for reseller platforms and multi-tenant systems where you need to attribute purchases to individual end-customers and present a fully structured catalog.
+  </Card>
+  <Card title="Business API" icon="briefcase">
+    Path prefix: `/api/v1`
+
+    Built for internal tooling, employee rewards programs, and simpler integrations where you need fast access to a flat, filterable catalog without per-customer tracking.
+  </Card>
+</CardGroup>
+
+## Marketplace API
+
+The Marketplace API is the right choice when you are building a platform that serves end-customers — for example, a consumer-facing gift card storefront, a loyalty rewards portal, or any system where purchases need to be attributed to a specific customer account.
+
+### Catalog Structure
+
+The Marketplace catalog is hierarchical. You navigate it top-down before reaching a purchasable e-Voucher:
+
+<Steps>
+  <Step title="Categories">
+    Broad groupings such as "Gaming", "Food & Beverage", or "Travel". Fetch the full list to populate a top-level navigation menu.
+  </Step>
+  <Step title="Merchants">
+    Brands or retailers within a category — for example, "Amazon" or "Starbucks". Each merchant belongs to one or more categories.
+  </Step>
+  <Step title="e-Vouchers">
+    The individual purchasable SKUs within a merchant. Each e-Voucher has a fixed face value, price, and currency.
+  </Step>
+</Steps>
+
+### Customer Attribution
+
+Every Marketplace purchase request accepts a `marketplace_customer_id` field. Use this to pass your own customer's identifier. DaleelBusiness uses this value for per-customer reporting and order history, making it easy to reconcile purchases on your end.
+
+### The `reference` Field
+
+The `reference` field is **required** on all Marketplace purchase requests. It is your idempotency key — if you submit two requests with the same `reference`, only one purchase is processed. Always generate a unique, stable identifier per order (for example, a UUID tied to your internal order record) so that network retries never result in duplicate charges.
+
+<Warning>
+  Omitting `reference` on a Marketplace purchase request will result in a validation error. Generate it before you call the API, not after.
+</Warning>
+
+## Business API
+
+The Business API is the right choice when you are integrating internally — issuing gift cards to employees, running incentive campaigns, or building lightweight tooling where end-customer attribution is not a requirement.
+
+### Catalog Structure
+
+The Business catalog is flat. Every purchasable item is returned in a single list, and you narrow it down using query filters:
+
+- **Category filter** — limit results to a specific product category
+- **Product filter** — search by product name or keyword
+- **Store filter** — target a specific regional variant
+
+This makes the Business API faster to integrate: you do not need to traverse multiple levels before reaching a purchasable SKU.
+
+### The `reference` Field
+
+The `reference` field is **optional** on Business API purchases. You can still supply it for your own record-keeping, but the API will not reject a request that omits it.
+
+### Purchase Response
+
+On a successful Business API purchase, card codes are returned directly inside an `item[]` array in the response body. There is no intermediate object wrapping the codes.
+
+<Tip>
+  Even though `reference` is optional on the Business API, providing it is still a good practice. It gives you a stable anchor for logging and makes support investigations faster.
+</Tip>
+
+## Side-by-Side Comparison
+
+| Feature | Marketplace API | Business API |
+|---|---|---|
+| Base path | `/api/marketplace/v1` | `/api/v1` |
+| Catalog structure | Hierarchical | Flat |
+| Customer attribution | Yes (`marketplace_customer_id`) | No |
+| Reference field | Required | Optional |
+| Purchase response | `cards[]` + `item_info` | `item[]` (cards directly) |
+
+## Shared Infrastructure
+
+Despite their differences, both surfaces are built on the same foundation:
+
+- **Authentication** — a single OAuth access token authenticates requests to both surfaces. You do not need separate credentials.
+- **Response envelope** — every response from both surfaces follows the same `status_code` / `status` / data structure. Your error-handling logic works identically across both.
+- **Base URL** — all requests go to `https://business.daleelstore.com` regardless of which surface you use.
+
+<Note>
+  If your product roadmap includes customer-facing features in the future, start with the Marketplace API even if you do not need attribution today. Migrating later is more disruptive than enabling the feature from the start.
+</Note>

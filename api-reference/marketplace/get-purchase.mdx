@@ -1,0 +1,195 @@
+---
+title: "Get Purchase Details — Look Up by Reference or ID"
+sidebarTitle: "Get Purchase"
+description: "Retrieve the full record of a past purchase — including voucher codes and pricing — by client reference string or by the DaleelBusiness purchase ID."
+---
+
+You can retrieve the complete record for any past purchase in two ways: by the `reference` string you supplied when creating the order, or by the numeric `purchase_id` that DaleelBusiness assigned to it. Both variants return identical data — choose whichever identifier you have available. This endpoint is also the correct way to poll for status when a purchase comes back as `in_progress`.
+
+<Tabs>
+  <Tab title="By client reference">
+
+    ## Endpoint
+
+    ```
+    GET /api/marketplace/v1/purchase/check/{reference}
+    ```
+
+    Use this variant when you have the unique reference string you submitted in [Make a Purchase](/api-reference/marketplace/make-purchase).
+
+    ## Path parameters
+
+    <ParamField path="reference" type="string" required>
+      The unique client reference string you provided when creating the purchase (e.g. your internal order ID).
+    </ParamField>
+
+    ## Request
+
+    <CodeGroup>
+    ```bash cURL
+    curl --request GET \
+      --url https://business.daleelstore.com/api/marketplace/v1/purchase/check/DS2023112 \
+      --header "Authorization: Bearer YOUR_ACCESS_TOKEN"
+    ```
+    </CodeGroup>
+
+  </Tab>
+  <Tab title="By purchase ID">
+
+    ## Endpoint
+
+    ```
+    GET /api/marketplace/v1/purchase/details/{id}
+    ```
+
+    Use this variant when you have the `purchase_id` that DaleelBusiness returned in the [Make a Purchase](/api-reference/marketplace/make-purchase) response.
+
+    ## Path parameters
+
+    <ParamField path="id" type="integer" required>
+      The numeric purchase identifier assigned by DaleelBusiness and returned as `purchase_id` in the Make a Purchase response.
+    </ParamField>
+
+    ## Request
+
+    <CodeGroup>
+    ```bash cURL
+    curl --request GET \
+      --url https://business.daleelstore.com/api/marketplace/v1/purchase/details/21304401 \
+      --header "Authorization: Bearer YOUR_ACCESS_TOKEN"
+    ```
+    </CodeGroup>
+
+  </Tab>
+</Tabs>
+
+## Response
+
+Both lookup variants return the same response schema.
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code for the operation. `200` indicates success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the purchase was found and returned successfully.
+</ResponseField>
+
+<ResponseField name="purchase_id" type="integer">
+  DaleelBusiness's unique identifier for this purchase.
+</ResponseField>
+
+<ResponseField name="purchase_status" type="string">
+  Current status of the purchase. Possible values:
+
+  | Value | Meaning |
+  |---|---|
+  | `complete` | Purchase succeeded; voucher codes are in the `cards` array. |
+  | `in_progress` | Purchase is still being processed; continue polling. |
+  | `failed` | Purchase failed; balance was not deducted. |
+</ResponseField>
+
+<ResponseField name="reference" type="string">
+  The client reference string associated with this purchase.
+</ResponseField>
+
+<ResponseField name="marketplace_customer_id" type="string">
+  The customer identifier you provided at purchase time, or an empty string if none was given.
+</ResponseField>
+
+<ResponseField name="item_id" type="integer">
+  The e-voucher ID that was purchased.
+</ResponseField>
+
+<ResponseField name="item_info" type="string">
+  Display name or descriptive label for the purchased e-voucher.
+</ResponseField>
+
+<ResponseField name="qty" type="integer">
+  Number of units purchased.
+</ResponseField>
+
+<ResponseField name="total_price" type="number">
+  Order subtotal before fees and VAT.
+</ResponseField>
+
+<ResponseField name="fees" type="number">
+  Transaction or service fees charged for this order.
+</ResponseField>
+
+<ResponseField name="vat" type="number">
+  VAT amount charged for this order.
+</ResponseField>
+
+<ResponseField name="total_order" type="number">
+  Final amount deducted from your balance (`total_price + fees + vat`).
+</ResponseField>
+
+<ResponseField name="purchase_at" type="string">
+  Timestamp of when the purchase was created, formatted as `YYYY-MM-DD HH:mm:ss`.
+</ResponseField>
+
+<ResponseField name="cards" type="array">
+  List of voucher code objects delivered by this purchase.
+
+  <Expandable title="Card object">
+    <ResponseField name="card" type="string">
+      The gift card or voucher code to redeem.
+    </ResponseField>
+
+    <ResponseField name="serial" type="string">
+      Serial number associated with the voucher.
+    </ResponseField>
+
+    <ResponseField name="pin" type="string">
+      PIN required to redeem the voucher, if applicable.
+    </ResponseField>
+
+    <ResponseField name="expiry_date" type="string">
+      Expiry date of the voucher in `YYYY-MM-DD` format.
+    </ResponseField>
+
+    <ResponseField name="barcode_link" type="string">
+      URL to a printable barcode page for the voucher, where supported.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="balance" type="number">
+  Your DaleelBusiness account balance at the time the purchase was completed.
+</ResponseField>
+
+### Example response
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "purchase_id": 21304401,
+  "purchase_status": "complete",
+  "reference": "DS2023112",
+  "marketplace_customer_id": "",
+  "item_id": 30,
+  "item_info": "iTunes $15 US",
+  "qty": 1,
+  "total_price": 7.5,
+  "fees": 1,
+  "vat": 1,
+  "total_order": 9.5,
+  "purchase_at": "2026-01-11 10:33:37",
+  "cards": [
+    {
+      "card": "697718d12ea23",
+      "serial": "428695229",
+      "pin": "4820",
+      "expiry_date": "2027-01-26",
+      "barcode_link": "https://daleelstore.com/ar/giftcards/cbhl651ea90835c68"
+    }
+  ],
+  "balance": 50000000000
+}
+```
+
+<Tip>
+  When polling a purchase with `in_progress` status, use an exponential back-off strategy (e.g. 1 s → 2 s → 4 s) and set a maximum retry ceiling to avoid hammering the API. Most purchases complete within a few seconds.
+</Tip>

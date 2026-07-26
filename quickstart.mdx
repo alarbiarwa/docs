@@ -1,0 +1,257 @@
+---
+title: "Quickstart: Buy Your First Gift Card via Business API"
+sidebarTitle: "Quickstart"
+description: "Go from zero to a redeemable gift card code in minutes — authenticate, browse the catalog, check availability, and make a purchase with the Business API."
+---
+
+This guide walks you through a complete end-to-end purchase using the **Business API** — the fastest path to a working integration. By the end, you will have authenticated, browsed the item catalog, confirmed availability and pricing, completed a purchase, and received a redeemable card code in the API response. All examples use `curl` so you can run them directly from your terminal.
+
+<Steps>
+
+  <Step title="Get Your API Credentials">
+    Before making any API calls, you need a `client_id` and `client_secret` from the DaleelBusiness team.
+
+    Email [business@daleelstore.com](mailto:business@daleelstore.com) with a brief description of your use case. You will receive your credentials along with any additional access details specific to your account.
+
+    <Tip>
+      If you plan to use the **password grant** (which returns a refresh token for long-lived sessions), also request an API username and password. For this quickstart, you'll use the simpler **client credentials** grant.
+    </Tip>
+  </Step>
+
+  <Step title="Get an Access Token">
+    Authenticate using the client credentials grant. This requires only your `client_id` and `client_secret` — no username or password — and returns an `access_token` you will use on all subsequent requests.
+
+    ```bash
+    curl -X POST https://business.daleelstore.com/api/v1/oauth/token \
+      -d 'grant_type=client_credentials' \
+      -d 'scope=*' \
+      -d 'client_id=YOUR_CLIENT_ID' \
+      -d 'client_secret=YOUR_CLIENT_SECRET'
+    ```
+
+    **Response:**
+
+    ```json
+    {
+      "token_type": "Bearer",
+      "expires_in": 31622400,
+      "access_token": "YOUR_ACCESS_TOKEN"
+    }
+    ```
+
+    Copy the `access_token` value. You'll include it as `Authorization: Bearer YOUR_ACCESS_TOKEN` on every request that follows.
+
+    <Note>
+      Tokens are valid for approximately one year (`expires_in: 31622400` seconds). You don't need to re-authenticate on every run — store the token securely and reuse it. See the [Authentication](/authentication) guide for full details on token management and refresh strategies.
+    </Note>
+  </Step>
+
+  <Step title="Browse the Item Catalog">
+    Fetch the list of available gift cards and e-vouchers. The `get_items` endpoint accepts optional filters — send an empty body to retrieve the full catalog, or narrow results by `category_id`, `product_id`, or `store_id`.
+
+    ```bash
+    curl -X POST https://business.daleelstore.com/api/v1/get_items \
+      -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+    ```
+
+    You can also filter by category, product, or store:
+
+    <CodeGroup>
+      ```bash Filter by category
+      curl -X POST https://business.daleelstore.com/api/v1/get_items \
+        -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+        -d 'category_id=5'
+      ```
+
+      ```bash Filter by product
+      curl -X POST https://business.daleelstore.com/api/v1/get_items \
+        -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+        -d 'product_id=12'
+      ```
+
+      ```bash Filter by store
+      curl -X POST https://business.daleelstore.com/api/v1/get_items \
+        -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+        -d 'store_id=8'
+      ```
+    </CodeGroup>
+
+    **Response:**
+
+    ```json
+    {
+      "status_code": 200,
+      "status": true,
+      "items": [
+        {
+          "id": 31,
+          "category": "App Stores",
+          "product": "iTunes",
+          "store": "US Store",
+          "amount": "$15",
+          "price": 53.72,
+          "has_vat": "yes",
+          "status": "inStock"
+        }
+      ]
+    }
+    ```
+
+    Each item in the response includes:
+
+    <ParamField body="id" type="integer">
+      The unique item identifier. You'll use this as `item_id` in availability checks and purchases.
+    </ParamField>
+    <ParamField body="category" type="string">
+      The top-level category the item belongs to (e.g., "App Stores", "Gaming").
+    </ParamField>
+    <ParamField body="product" type="string">
+      The product or brand name (e.g., "iTunes", "PlayStation Network").
+    </ParamField>
+    <ParamField body="store" type="string">
+      The regional store or denomination variant (e.g., "US Store", "UK Store").
+    </ParamField>
+    <ParamField body="amount" type="string">
+      The face value of the gift card as displayed to the end recipient.
+    </ParamField>
+    <ParamField body="price" type="number">
+      The price you pay in your account currency.
+    </ParamField>
+    <ParamField body="has_vat" type="string">
+      Whether VAT applies to this item (`"yes"` or `"no"`).
+    </ParamField>
+    <ParamField body="status" type="string">
+      Current inventory status. `"inStock"` means the item is available to purchase right now.
+    </ParamField>
+
+    Note the `id` of the item you want to buy. The examples below use item `31` (iTunes $15 US Store).
+  </Step>
+
+  <Step title="Check Availability and Pricing">
+    Before placing an order, call `check_item` to confirm the item is in stock and to see a full pricing breakdown including fees, VAT, and the total amount that will be deducted from your account balance.
+
+    ```bash
+    curl -X POST https://business.daleelstore.com/api/v1/check_item \
+      -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+      -d 'item_id=31' \
+      -d 'qty=1'
+    ```
+
+    **Response:**
+
+    ```json
+    {
+      "status_code": 200,
+      "status": true,
+      "order_details": {
+        "total_price": 53.72,
+        "fees": 0,
+        "vat": 0,
+        "total_order": 53.72,
+        "has_account_balance": 1
+      },
+      "item": {
+        "id": 31,
+        "product": "iTunes",
+        "status": "inStock"
+      }
+    }
+    ```
+
+    <Note>
+      The `has_account_balance: 1` field tells you that your current account balance is sufficient to cover the `total_order` amount. If this value is `0`, the purchase will be rejected — top up your account balance before proceeding.
+    </Note>
+
+    Review the `order_details` before continuing:
+
+    <ParamField body="total_price" type="number">
+      The base price of the item(s) before any additional charges.
+    </ParamField>
+    <ParamField body="fees" type="number">
+      Any applicable transaction fees on top of the item price.
+    </ParamField>
+    <ParamField body="vat" type="number">
+      VAT charged on this order, if applicable.
+    </ParamField>
+    <ParamField body="total_order" type="number">
+      The total amount that will be deducted from your account balance (`total_price + fees + vat`).
+    </ParamField>
+    <ParamField body="has_account_balance" type="integer">
+      `1` if your account balance covers the order; `0` if it does not.
+    </ParamField>
+  </Step>
+
+  <Step title="Purchase the Item">
+    Once you've confirmed availability and pricing, place the order. The `purchase` endpoint uses the same `item_id` and `qty` parameters.
+
+    ```bash
+    curl -X POST https://business.daleelstore.com/api/v1/purchase \
+      -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+      -d 'item_id=31' \
+      -d 'qty=1'
+    ```
+
+    **Response:**
+
+    ```json
+    {
+      "status_code": 200,
+      "status": true,
+      "purchase_id": 21304401,
+      "reference": "",
+      "item": [
+        {
+          "card": "69771b135f3d2",
+          "serial": "323325025",
+          "pin": "6367",
+          "expiry_date": "2027-01-26",
+          "barcode_link": "https://daleelstore.com/ar/giftcards/cbhl651ea90835c68"
+        }
+      ],
+      "balance": 50000000000
+    }
+    ```
+
+    The purchase is complete. Card codes are delivered synchronously — there is no webhook or polling step.
+  </Step>
+
+  <Step title="Retrieve and Use the Card Codes">
+    The `item` array in the purchase response contains one object per card purchased. Each object includes everything needed to redeem or display the gift card:
+
+    <ParamField body="card" type="string">
+      The gift card code used for redemption on the merchant's platform.
+    </ParamField>
+    <ParamField body="serial" type="string">
+      The serial number of the card, sometimes required alongside the PIN for redemption.
+    </ParamField>
+    <ParamField body="pin" type="string">
+      The PIN associated with the card.
+    </ParamField>
+    <ParamField body="expiry_date" type="string">
+      The date after which the card can no longer be redeemed, in `YYYY-MM-DD` format.
+    </ParamField>
+    <ParamField body="barcode_link" type="string">
+      A URL to a hosted barcode page for the card — useful for display in apps or emails.
+    </ParamField>
+
+    Store the `purchase_id` (e.g., `21304401`) alongside the card details in your system. It uniquely identifies this transaction and can be used for reconciliation against your account balance history.
+
+    <Tip>
+      The `balance` field in the response reflects your updated account balance after the deduction. Monitor this value to proactively top up your account before it runs low.
+    </Tip>
+  </Step>
+
+</Steps>
+
+## What's Next?
+
+You've completed a full purchase flow using the Business API. From here, you can explore the Marketplace API for customer-attributed purchasing, or dive deeper into each endpoint's full reference documentation.
+
+<CardGroup cols={2}>
+  <Card title="Marketplace API Guide" icon="store" href="/guides/marketplace-flow">
+    Learn how to use the hierarchical catalog with Categories, Merchants, and e-Vouchers — and how to attribute purchases to your end customers using `marketplace_customer_id`.
+  </Card>
+  <Card title="Business API Reference" icon="briefcase" href="/guides/business-flow">
+    Explore the full Business API endpoint reference, including filtering options, bulk purchasing, and balance management.
+  </Card>
+</CardGroup>

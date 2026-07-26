@@ -1,0 +1,127 @@
+---
+title: "Check e-Voucher Stock and Order Total Before Purchase"
+sidebarTitle: "Check e-Voucher"
+description: "Verify a specific e-voucher is in stock and preview the full order total — including fees and VAT — before committing a purchase against your balance."
+---
+
+Before you call [Make a Purchase](/api-reference/marketplace/make-purchase), use this endpoint to confirm that the requested quantity is available and to preview the exact amount that will be deducted from your account balance. The response includes a breakdown of the subtotal, any applicable fees, VAT, and the final `total_order` figure — giving you everything you need to present an accurate price to your customer before confirming.
+
+<Warning>
+  A successful check does **not** reserve stock. Availability is confirmed at the moment of the check only; it may change before you submit the purchase.
+</Warning>
+
+## Request
+
+<CodeGroup>
+```bash cURL
+curl --request POST \
+  --url https://business.daleelstore.com/api/marketplace/v1/purchase/check-evouchers \
+  --header "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  --header "Content-Type: application/x-www-form-urlencoded" \
+  --data "item_id=31&qty=1"
+```
+</CodeGroup>
+
+## Body parameters
+
+<ParamField body="item_id" type="integer" required>
+  The unique identifier of the e-voucher you want to check. Use the `id` field returned by the [List e-Vouchers](/api-reference/marketplace/list-evouchers) endpoint.
+</ParamField>
+
+<ParamField body="qty" type="integer" required>
+  The number of voucher units you intend to purchase. Must be a positive integer.
+</ParamField>
+
+## Response
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code for the operation. `200` indicates success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the item is available and the order total was calculated successfully.
+</ResponseField>
+
+<ResponseField name="order_details" type="object">
+  Pricing breakdown for the requested quantity.
+
+  <Expandable title="order_details object">
+    <ResponseField name="total_price" type="number">
+      Subtotal for the requested quantity, before fees and VAT.
+    </ResponseField>
+
+    <ResponseField name="fees" type="number">
+      Any transaction or service fees that will be added to the order.
+    </ResponseField>
+
+    <ResponseField name="vat" type="number">
+      VAT amount that will be added to the order.
+    </ResponseField>
+
+    <ResponseField name="total_order" type="number">
+      The final amount that will be deducted from your account balance if you proceed with the purchase (`total_price + fees + vat`).
+    </ResponseField>
+
+    <ResponseField name="has_account_balance" type="integer">
+      `1` if your current balance is sufficient to cover `total_order`, `0` otherwise.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="item" type="object">
+  Summary of the e-voucher being checked.
+
+  <Expandable title="item object">
+    <ResponseField name="id" type="integer">
+      Unique e-voucher identifier.
+    </ResponseField>
+
+    <ResponseField name="name_en" type="string">
+      Voucher name in English.
+    </ResponseField>
+
+    <ResponseField name="name_ar" type="string">
+      Voucher name in Arabic.
+    </ResponseField>
+
+    <ResponseField name="amount_en" type="string">
+      Human-readable denomination in English (e.g. `"$15"`).
+    </ResponseField>
+
+    <ResponseField name="price" type="number">
+      Unit retail price of the voucher.
+    </ResponseField>
+
+    <ResponseField name="currency" type="string">
+      ISO 4217 currency code for all price fields (e.g. `"SAR"`).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example response
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "order_details": {
+    "total_price": 53.44,
+    "fees": 0,
+    "vat": 0,
+    "total_order": 53.44,
+    "has_account_balance": 1
+  },
+  "item": {
+    "id": 31,
+    "name_en": "iTunes",
+    "name_ar": "آيتونز",
+    "amount_en": "$15",
+    "price": 56.25,
+    "currency": "SAR"
+  }
+}
+```
+
+<Tip>
+  Check `has_account_balance` before proceeding. If it returns `0`, top up your DaleelBusiness wallet before calling [Make a Purchase](/api-reference/marketplace/make-purchase) to avoid a failed transaction.
+</Tip>

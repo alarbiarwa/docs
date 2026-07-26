@@ -1,0 +1,52 @@
+---
+title: "Get DaleelBusiness Account Balance — API Reference"
+sidebarTitle: "Get Balance"
+description: "Retrieve the current credit balance on your DaleelBusiness account. Reflects all completed purchases and any top-ups applied to date."
+---
+
+Call this endpoint to check how much credit remains in your DaleelBusiness account at any time. The returned `balance` reflects all deductions from completed purchases and any top-ups that have been applied. You may want to poll this endpoint before large or bulk orders to confirm that sufficient funds are available, or incorporate it into your monitoring and alerting workflows.
+
+## Request
+
+<ParamField header="Authorization" type="string" required>
+  Your bearer token. Pass as `Bearer YOUR_ACCESS_TOKEN`.
+</ParamField>
+
+No request body is required for this endpoint.
+
+## Response
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code. `200` on success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the request succeeded.
+</ResponseField>
+
+<ResponseField name="balance" type="number">
+  Current credit balance on your account, expressed in your account currency.
+</ResponseField>
+
+<Note>
+  The `balance` field uses the same currency and unit as the `balance` field returned after a successful [Create Purchase](/api-reference/business/create-purchase) call, so you can compare the two directly.
+</Note>
+
+## Example
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://business.daleelstore.com/api/v1/get_balance \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN'
+```
+
+</CodeGroup>
+
+```json Response
+{
+  "status_code": 200,
+  "status": true,
+  "balance": 50000
+}
+```

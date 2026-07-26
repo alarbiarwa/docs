@@ -1,0 +1,56 @@
+---
+title: "DaleelBusiness: Programmatic Gift Card Purchasing API"
+sidebarTitle: "Home"
+description: "DaleelBusiness gives you one HTTP API to buy gift cards and e-vouchers at scale. Browse a live catalog, check pricing, and receive card codes instantly."
+---
+
+DaleelBusiness is a B2B API that lets you buy gift cards and e-vouchers programmatically. Connect once over HTTP, browse hundreds of brands across categories like gaming, app stores, and retail, then purchase and receive redeemable card codes — all in a single API call.
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Make your first purchase in minutes with a step-by-step walkthrough.
+  </Card>
+  <Card title="Authentication" icon="key" href="/authentication">
+    Get your access token and learn how to authorize every request.
+  </Card>
+  <Card title="Marketplace API" icon="store" href="/guides/marketplace-flow">
+    Browse a hierarchical catalog and attribute orders to your customers.
+  </Card>
+  <Card title="Business API" icon="bolt" href="/guides/business-flow">
+    Use the flat catalog for fast, direct card-code delivery.
+  </Card>
+</CardGroup>
+
+## How It Works
+
+<Steps>
+  <Step title="Get credentials">
+    Contact [business@daleelstore.com](mailto:business@daleelstore.com) to receive your `client_id` and `client_secret`.
+  </Step>
+  <Step title="Obtain an access token">
+    Exchange your credentials for a Bearer token using the `/oauth/token` endpoint. Tokens are long-lived (≈1 year) and reusable.
+  </Step>
+  <Step title="Browse the catalog">
+    List categories, merchants, and items to find the product you want to sell. Note the `item_id`.
+  </Step>
+  <Step title="Check availability and purchase">
+    Call the check endpoint to confirm stock and pricing, then call the purchase endpoint to receive card codes immediately.
+  </Step>
+</Steps>
+
+## Choose Your API Surface
+
+DaleelBusiness exposes two API surfaces that share the same authentication and response format. Pick the one that fits your integration:
+
+<CardGroup cols={2}>
+  <Card title="Marketplace API" icon="layer-group" href="/concepts/api-surfaces">
+    Hierarchical catalog: Categories → Merchants → e-Vouchers. Supports per-customer purchase attribution via `marketplace_customer_id`. Best for reseller platforms.
+  </Card>
+  <Card title="Business API" icon="list" href="/concepts/api-surfaces">
+    Flat item catalog with simple filters. Card codes returned directly on purchase. Best for internal tooling, employee rewards, or direct B2B use cases.
+  </Card>
+</CardGroup>
+
+<Note>
+  Both surfaces use the same OAuth token. You can call either surface — or both — with a single set of credentials.
+</Note>

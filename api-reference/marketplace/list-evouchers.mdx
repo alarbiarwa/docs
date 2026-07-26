@@ -1,0 +1,232 @@
+---
+title: "List e-Vouchers by Merchant — DaleelBusiness Marketplace"
+sidebarTitle: "List e-Vouchers"
+description: "List all e-vouchers for a given merchant, optionally filtered to one regional store, with pricing, VAT details, and redemption instructions per voucher."
+---
+
+This endpoint returns every e-voucher available for a specific merchant. You can retrieve vouchers across all of the merchant's regional stores in one call, or narrow the response to a single store by appending a `store_id` to the path. Use the `id` on any returned voucher as the `item_id` when calling [Check e-Voucher Availability](/api-reference/marketplace/check-evoucher) or [Make a Purchase](/api-reference/marketplace/make-purchase).
+
+Both URL variants share identical response schemas — the only difference is the set of items returned.
+
+<Tabs>
+  <Tab title="All stores">
+
+    ## Endpoint
+
+    ```
+    GET /api/marketplace/v1/get/evouchers-by-merchant/{id}
+    ```
+
+    ## Path parameters
+
+    <ParamField path="id" type="integer" required>
+      The merchant's unique identifier. Obtain this from the `id` field in the [List Merchants](/api-reference/marketplace/list-merchants) response.
+    </ParamField>
+
+    ## Request
+
+    <CodeGroup>
+    ```bash cURL
+    curl --request GET \
+      --url https://business.daleelstore.com/api/marketplace/v1/get/evouchers-by-merchant/1 \
+      --header "Authorization: Bearer YOUR_ACCESS_TOKEN"
+    ```
+    </CodeGroup>
+
+  </Tab>
+  <Tab title="Single store">
+
+    ## Endpoint
+
+    ```
+    GET /api/marketplace/v1/get/evouchers-by-merchant/{id}/{store_id}
+    ```
+
+    ## Path parameters
+
+    <ParamField path="id" type="integer" required>
+      The merchant's unique identifier. Obtain this from the `id` field in the [List Merchants](/api-reference/marketplace/list-merchants) response.
+    </ParamField>
+
+    <ParamField path="store_id" type="integer" required>
+      The store (region) identifier to filter by. Obtain this from the `stores[].id` field in the [List Merchants](/api-reference/marketplace/list-merchants) response.
+    </ParamField>
+
+    ## Request
+
+    <CodeGroup>
+    ```bash cURL
+    curl --request GET \
+      --url https://business.daleelstore.com/api/marketplace/v1/get/evouchers-by-merchant/1/1 \
+      --header "Authorization: Bearer YOUR_ACCESS_TOKEN"
+    ```
+    </CodeGroup>
+
+  </Tab>
+</Tabs>
+
+## Response
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code for the operation. `200` indicates success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the request completed successfully, `false` otherwise.
+</ResponseField>
+
+<ResponseField name="items" type="array">
+  List of e-voucher objects matching the requested merchant (and optionally store).
+
+  <Expandable title="e-Voucher object">
+    <ResponseField name="id" type="integer">
+      Unique e-voucher identifier. Use this as `item_id` in purchase and availability check requests.
+    </ResponseField>
+
+    <ResponseField name="name_ar" type="string">
+      Voucher name in Arabic.
+    </ResponseField>
+
+    <ResponseField name="name_en" type="string">
+      Voucher name in English.
+    </ResponseField>
+
+    <ResponseField name="category_name_ar" type="string">
+      Category name in Arabic.
+    </ResponseField>
+
+    <ResponseField name="category_name_en" type="string">
+      Category name in English.
+    </ResponseField>
+
+    <ResponseField name="amount_ar" type="string">
+      Human-readable voucher denomination in Arabic (e.g. `"15 دولار"`).
+    </ResponseField>
+
+    <ResponseField name="amount_en" type="string">
+      Human-readable voucher denomination in English (e.g. `"$15"`).
+    </ResponseField>
+
+    <ResponseField name="vat_type" type="string">
+      Indicates how VAT is applied to this voucher. Possible values vary by merchant and region.
+    </ResponseField>
+
+    <ResponseField name="vat_percentage" type="number">
+      The VAT rate applied to this voucher, expressed as a percentage (e.g. `15` for 15 %).
+    </ResponseField>
+
+    <ResponseField name="price" type="number">
+      Retail selling price of the voucher in the `currency` listed.
+    </ResponseField>
+
+    <ResponseField name="currency" type="string">
+      ISO 4217 currency code for all price fields on this voucher (e.g. `"SAR"`).
+    </ResponseField>
+
+    <ResponseField name="cost_price_before_vat" type="number">
+      Your cost price for this voucher, excluding VAT.
+    </ResponseField>
+
+    <ResponseField name="cost_price_vat_amt" type="number">
+      VAT amount included in the cost price.
+    </ResponseField>
+
+    <ResponseField name="cost_price_after_vat" type="number">
+      Your total cost price for this voucher, including VAT.
+    </ResponseField>
+
+    <ResponseField name="retail_price_before_vat" type="number">
+      Recommended retail price excluding VAT.
+    </ResponseField>
+
+    <ResponseField name="retail_price_vat_amt" type="number">
+      VAT amount on the retail price.
+    </ResponseField>
+
+    <ResponseField name="retail_price_after_vat" type="number">
+      Recommended retail price including VAT.
+    </ResponseField>
+
+    <ResponseField name="is_active" type="boolean">
+      `true` if the voucher is currently available for purchase.
+    </ResponseField>
+
+    <ResponseField name="image" type="string">
+      Absolute URL to the voucher's product image.
+    </ResponseField>
+
+    <ResponseField name="how_to_use_ar" type="string">
+      Step-by-step redemption instructions in Arabic.
+    </ResponseField>
+
+    <ResponseField name="how_to_use_en" type="string">
+      Step-by-step redemption instructions in English.
+    </ResponseField>
+
+    <ResponseField name="store" type="object">
+      The regional store this voucher belongs to.
+
+      <Expandable title="Store object">
+        <ResponseField name="id" type="integer">
+          Unique store identifier.
+        </ResponseField>
+
+        <ResponseField name="name_ar" type="string">
+          Store or region name in Arabic.
+        </ResponseField>
+
+        <ResponseField name="name_en" type="string">
+          Store or region name in English.
+        </ResponseField>
+
+        <ResponseField name="icon" type="string">
+          Absolute URL to the store's region flag or icon image.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example response
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "items": [
+    {
+      "id": 31,
+      "name_ar": "آيتونز",
+      "name_en": "iTunes",
+      "category_name_ar": "متاجر رقمية",
+      "category_name_en": "App Stores",
+      "amount_ar": "15 دولار",
+      "amount_en": "$15",
+      "vat_type": "exclusive",
+      "vat_percentage": 15,
+      "price": 56.25,
+      "currency": "SAR",
+      "cost_price_before_vat": 46.48,
+      "cost_price_vat_amt": 6.97,
+      "cost_price_after_vat": 53.44,
+      "retail_price_before_vat": 48.91,
+      "retail_price_vat_amt": 7.34,
+      "retail_price_after_vat": 56.25,
+      "is_active": true,
+      "image": "https://s101.daleelstore.com/public/products/p_f_31_1699718644.png",
+      "how_to_use_ar": "...",
+      "how_to_use_en": "...",
+      "store": {
+        "id": 1,
+        "name_ar": "المتجر الأمريكي",
+        "name_en": "US Store",
+        "icon": "https://s101.daleelstore.com/public/countries/1_1628407245.png"
+      }
+    }
+  ]
+}
+```
+
+<Note>
+  Only items with `is_active: true` can be purchased. Filter out inactive vouchers in your UI before presenting them to end customers.
+</Note>

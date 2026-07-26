@@ -1,0 +1,114 @@
+---
+title: "List All Purchases via DaleelBusiness Business API"
+sidebarTitle: "List Purchases"
+description: "Retrieve a list of your purchases, optionally filtered by date range or client reference. Returns up to 50 records when no filters are applied."
+---
+
+Use this endpoint to list purchases made on your account. You can filter by a date range using `from_date` and `to_date`, or look up purchases that share a specific `reference` value. When you provide no filters, the API returns your 50 most recent purchases. This endpoint is useful for building dashboards, generating reports, or auditing transaction history over a defined period.
+
+## Request
+
+<ParamField header="Authorization" type="string" required>
+  Your bearer token. Pass as `Bearer YOUR_ACCESS_TOKEN`.
+</ParamField>
+
+<ParamField body="from_date" type="string">
+  Start of the date range to filter by. Format: `yyyy-mm-dd HH:mm`. When provided, `to_date` should also be supplied.
+</ParamField>
+
+<ParamField body="to_date" type="string">
+  End of the date range to filter by. Format: `yyyy-mm-dd HH:mm`. When provided, `from_date` should also be supplied.
+</ParamField>
+
+<ParamField body="reference" type="string">
+  Filter results to purchases that were tagged with this client-side reference value at creation time.
+</ParamField>
+
+<Note>
+  If you omit all filters, the API returns your 50 most recent purchases. To retrieve a complete history for a long period, paginate your calls using successive date ranges.
+</Note>
+
+## Response
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code. `200` on success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the request succeeded.
+</ResponseField>
+
+<ResponseField name="purchases" type="array">
+  List of purchase summary objects matching your filters.
+
+  <Expandable title="Purchase summary object">
+    <ResponseField name="purchase_id" type="integer">
+      Unique DaleelBusiness identifier for this purchase. Pass to [Get Purchase](/api-reference/business/get-purchase) to retrieve full card credentials.
+    </ResponseField>
+
+    <ResponseField name="reference" type="string">
+      The client-side reference value supplied at purchase time, or an empty string if none was provided.
+    </ResponseField>
+
+    <ResponseField name="item_id" type="integer">
+      The ID of the item purchased.
+    </ResponseField>
+
+    <ResponseField name="qty" type="integer">
+      Number of units purchased in this order.
+    </ResponseField>
+
+    <ResponseField name="total_price" type="number">
+      Sum of unit prices before fees and VAT.
+    </ResponseField>
+
+    <ResponseField name="fees" type="number">
+      Service fees applied to this order.
+    </ResponseField>
+
+    <ResponseField name="vat" type="number">
+      VAT amount applied to this order.
+    </ResponseField>
+
+    <ResponseField name="total_order" type="number">
+      Total amount deducted from your account balance for this order.
+    </ResponseField>
+
+    <ResponseField name="purchase_at" type="string">
+      Timestamp when the purchase was completed, in `YYYY-MM-DD HH:mm:ss` format (UTC).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Example
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://business.daleelstore.com/api/v1/all_purchase \
+  -H 'Authorization: Bearer YOUR_ACCESS_TOKEN' \
+  -d 'from_date=2023-04-13 19:59' \
+  -d 'to_date=2023-04-20 15:24'
+```
+
+</CodeGroup>
+
+```json Response
+{
+  "status_code": 200,
+  "status": true,
+  "purchases": [
+    {
+      "purchase_id": 21304401,
+      "reference": "MY_ORDER_001",
+      "item_id": 31,
+      "qty": 1,
+      "total_price": 53.72,
+      "fees": 0,
+      "vat": 0,
+      "total_order": 53.72,
+      "purchase_at": "2023-04-14 10:05:00"
+    }
+  ]
+}
+```

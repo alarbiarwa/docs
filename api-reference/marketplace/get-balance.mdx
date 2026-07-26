@@ -1,0 +1,41 @@
+---
+title: "Get Account Balance — DaleelBusiness Wallet Balance"
+sidebarTitle: "Get Balance"
+description: "Retrieve your current DaleelBusiness account balance in real time to confirm you have sufficient funds before submitting a purchase order."
+---
+
+This endpoint returns your live account balance in a single field. It requires no request body or query parameters. Checking your balance before submitting a purchase is a good practice, especially for high-value or bulk orders — though you should also inspect the `has_account_balance` flag returned by [Check e-Voucher Availability](/api-reference/marketplace/check-evoucher) as a per-order confirmation.
+
+## Request
+
+<CodeGroup>
+```bash cURL
+curl --request GET \
+  --url https://business.daleelstore.com/api/marketplace/v1/get/balance \
+  --header "Authorization: Bearer YOUR_ACCESS_TOKEN"
+```
+</CodeGroup>
+
+## Response
+
+<ResponseField name="status_code" type="integer">
+  HTTP-style status code for the operation. `200` indicates success.
+</ResponseField>
+
+<ResponseField name="status" type="boolean">
+  `true` when the request completed successfully.
+</ResponseField>
+
+<ResponseField name="balance" type="number">
+  Your current DaleelBusiness wallet balance. This same value is also returned in the `balance` field of every successful [Make a Purchase](/api-reference/marketplace/make-purchase) response, reflecting the post-purchase balance.
+</ResponseField>
+
+### Example response
+
+```json
+{
+  "status_code": 200,
+  "status": true,
+  "balance": 50000000000
+}
+```
